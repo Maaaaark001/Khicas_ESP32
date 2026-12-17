@@ -1,0 +1,24 @@
+# Upstream giac 2.1.0 distribution (reference only, not built; ~435 MB)
+/giac-2.1.0/
+
+# ESP-IDF / build output
+/firmware/build/
+/build/
+/tools/giac-host/build/
+/logs/kobj/
+*.o
+*.obj
+*.a
+*.elf
+*.map
+
+# Python / editor / temp
+__pycache__/
+*.pyc
+.screenshots/
+.vscode/
+.idea/
+
+# Ignored generated files
+firmware/sdkconfig.old
+dependencies.lock

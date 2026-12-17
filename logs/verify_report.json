@@ -1,0 +1,567 @@
+{
+ "timestamp": "2026-12-17 04:03:17",
+ "port": "COM3",
+ "passed": 93,
+ "total": 93,
+ "seconds": 138.40653777122498,
+ "results": [
+  {
+   "category": "基础算术",
+   "name": "加减乘除",
+   "ok": true,
+   "detail": "2+2 -> 4 (0.02s)"
+  },
+  {
+   "category": "基础算术",
+   "name": "有理数运算",
+   "ok": true,
+   "detail": "1/3+1/6 -> 1/2 (0.02s)"
+  },
+  {
+   "category": "基础算术",
+   "name": "大整数幂 2^100",
+   "ok": true,
+   "detail": "2^100 -> 1267650600228229401496703205376 (0.03s)"
+  },
+  {
+   "category": "基础算术",
+   "name": "阶乘 20!",
+   "ok": true,
+   "detail": "20! -> 2432902008176640000 (0.02s)"
+  },
+  {
+   "category": "基础算术",
+   "name": "小数显示",
+   "ok": true,
+   "detail": "0.75 -> 0.75 (0.02s)"
+  },
+  {
+   "category": "基础算术",
+   "name": "最大公约数",
+   "ok": true,
+   "detail": "gcd(12,18) -> 6 (0.02s)"
+  },
+  {
+   "category": "基础算术",
+   "name": "最小公倍数",
+   "ok": true,
+   "detail": "lcm(4,6) -> 12 (0.02s)"
+  },
+  {
+   "category": "基础算术",
+   "name": "整数商",
+   "ok": true,
+   "detail": "iquo(17,5) -> 3 (0.02s)"
+  },
+  {
+   "category": "基础算术",
+   "name": "整数余数",
+   "ok": true,
+   "detail": "irem(17,5) -> 2 (0.01s)"
+  },
+  {
+   "category": "基础算术",
+   "name": "组合数",
+   "ok": true,
+   "detail": "binomial(5,2) -> 10 (0.02s)"
+  },
+  {
+   "category": "基础算术",
+   "name": "组合数 comb",
+   "ok": true,
+   "detail": "comb(6,2) -> 15 (0.02s)"
+  },
+  {
+   "category": "数值计算",
+   "name": "浮点 pi",
+   "ok": true,
+   "detail": "evalf(pi) -> 3.14159 (0.02s)"
+  },
+  {
+   "category": "数值计算",
+   "name": "浮点 sqrt(2)",
+   "ok": true,
+   "detail": "evalf(sqrt(2)) -> 1.41421 (0.02s)"
+  },
+  {
+   "category": "数值计算",
+   "name": "浮点 sin(1)",
+   "ok": true,
+   "detail": "evalf(sin(1)) -> 0.841471 (0.02s)"
+  },
+  {
+   "category": "数值计算",
+   "name": "浮点 cos(1)",
+   "ok": true,
+   "detail": "evalf(cos(1)) -> 0.540302 (0.02s)"
+  },
+  {
+   "category": "数值计算",
+   "name": "浮点 ln(2)",
+   "ok": true,
+   "detail": "evalf(ln(2)) -> 0.693147 (0.02s)"
+  },
+  {
+   "category": "复数",
+   "name": "复数幂 (1+i)^2",
+   "ok": true,
+   "detail": "(1+i)^2 -> 2*i (0.03s)"
+  },
+  {
+   "category": "复数",
+   "name": "复数模",
+   "ok": true,
+   "detail": "abs(3+4*i) -> 5 (0.02s)"
+  },
+  {
+   "category": "复数",
+   "name": "实部",
+   "ok": true,
+   "detail": "re(2+3*i) -> 2 (0.01s)"
+  },
+  {
+   "category": "复数",
+   "name": "虚部",
+   "ok": true,
+   "detail": "im(2+3*i) -> 3 (0.02s)"
+  },
+  {
+   "category": "复数",
+   "name": "共轭",
+   "ok": true,
+   "detail": "conj(2+3*i) -> 2-3*i (0.01s)"
+  },
+  {
+   "category": "符号代数",
+   "name": "多项式展开",
+   "ok": true,
+   "detail": "expand((x+1)^10) -> x^10+10*x^9+45*x^8+120*x^7+210*x^6+252*x^5+210*x^4+120*x^3+45*x^2+10*x+1 (0.04s)"
+  },
+  {
+   "category": "符号代数",
+   "name": "因式分解",
+   "ok": true,
+   "detail": "factor(x^8-1) -> (x-1)*(x+1)*(x^2+1)*(x^4+1) (0.02s)"
+  },
+  {
+   "category": "符号代数",
+   "name": "化简",
+   "ok": true,
+   "detail": "simplify((x^2-1)/(x-1)) -> x+1 (0.02s)"
+  },
+  {
+   "category": "符号代数",
+   "name": "部分分式",
+   "ok": true,
+   "detail": "partfrac(1/(x^2-1),x) -> 1/2/(x-1)-1/2/(x+1) (0.04s)"
+  },
+  {
+   "category": "符号代数",
+   "name": "通分整理",
+   "ok": true,
+   "detail": "normal((x+1)^2-1) -> x^2+2*x (0.02s)"
+  },
+  {
+   "category": "符号代数",
+   "name": "代入求值",
+   "ok": true,
+   "detail": "subst(x^2+1,x,2) -> 5 (0.03s)"
+  },
+  {
+   "category": "符号代数",
+   "name": "三角展开",
+   "ok": true,
+   "detail": "texpand(sin(x+y)) -> sin(x)*cos(y)+cos(x)*sin(y) (0.02s)"
+  },
+  {
+   "category": "方程求解",
+   "name": "一元二次方程",
+   "ok": true,
+   "detail": "solve(x^2-4=0,x) -> list[-2, 2] (0.04s)"
+  },
+  {
+   "category": "方程求解",
+   "name": "线性方程组",
+   "ok": true,
+   "detail": "solve([x+y=3,x-y=1],[x,y]) -> list[[2, 1]] (0.04s)"
+  },
+  {
+   "category": "极限",
+   "name": "sin(x)/x @0",
+   "ok": true,
+   "detail": "limit(sin(x)/x,x,0) -> 1 (0.03s)"
+  },
+  {
+   "category": "极限",
+   "name": "1/x @inf",
+   "ok": true,
+   "detail": "limit(1/x,x,inf) -> 0 (0.02s)"
+  },
+  {
+   "category": "求和求积",
+   "name": "平方和 1..10",
+   "ok": true,
+   "detail": "sum(k^2,k,1,10) -> 385 (0.03s)"
+  },
+  {
+   "category": "求和求积",
+   "name": "自然数和 1..100",
+   "ok": true,
+   "detail": "sum(k,k,1,100) -> 5050 (0.02s)"
+  },
+  {
+   "category": "求和求积",
+   "name": "阶乘积 1..5",
+   "ok": true,
+   "detail": "product(k,k,1,5) -> 120 (0.02s)"
+  },
+  {
+   "category": "级数",
+   "name": "泰勒展开 sin(x)",
+   "ok": true,
+   "detail": "series(sin(x),x,0,5) -> x-1/6*x^3+1/120*x^5+x^6*order_size(x) (0.02s)"
+  },
+  {
+   "category": "级数",
+   "name": "taylor sin(x)",
+   "ok": true,
+   "detail": "taylor(sin(x),x,5,0) -> x-1/6*x^3+1/120*x^5+x^6*order_size(x) (0.03s)"
+  },
+  {
+   "category": "微积分",
+   "name": "导数",
+   "ok": true,
+   "detail": "diff(x^2*sin(x),x) -> 2*x*sin(x)+x^2*cos(x) (0.02s)"
+  },
+  {
+   "category": "微积分",
+   "name": "不定积分 x^2",
+   "ok": true,
+   "detail": "integrate(x^2,x) -> 1/3*x^3 (0.01s)"
+  },
+  {
+   "category": "微积分",
+   "name": "不定积分 1/(1+x^2)",
+   "ok": true,
+   "detail": "integrate(1/(1+x^2),x) -> atan(x) (0.04s)"
+  },
+  {
+   "category": "微积分",
+   "name": "不定积分 x*exp(x)",
+   "ok": true,
+   "detail": "integrate(x*exp(x),x) -> exp(x)*(x-1) (0.04s)"
+  },
+  {
+   "category": "微积分",
+   "name": "不定积分 ln(x)",
+   "ok": true,
+   "detail": "integrate(ln(x),x) -> x*ln(x)-x (0.03s)"
+  },
+  {
+   "category": "微积分",
+   "name": "不定积分 sqrt(1-x^2)",
+   "ok": true,
+   "detail": "integrate(sqrt(1-x^2),x) -> 1/2*asin(x)+1/2*x*sqrt(-x^2+1) (0.14s)"
+  },
+  {
+   "category": "微积分",
+   "name": "定积分 sqrt(1-x^2) [-1,1]",
+   "ok": true,
+   "detail": "integrate(sqrt(1-x^2),x,-1,1) -> 1/2*pi (0.21s)"
+  },
+  {
+   "category": "微积分",
+   "name": "定积分 sqrt(1-x^2) [0,1]",
+   "ok": true,
+   "detail": "integrate(sqrt(1-x^2),x,0,1) -> 1/4*pi (0.03s)"
+  },
+  {
+   "category": "微积分",
+   "name": "定积分 sin(x) [0,pi]",
+   "ok": true,
+   "detail": "integrate(sin(x),x,0,pi) -> 2 (0.05s)"
+  },
+  {
+   "category": "微积分",
+   "name": "定积分 1/x [1,e]",
+   "ok": true,
+   "detail": "integrate(1/x,x,1,exp(1)) -> 1 (0.05s)"
+  },
+  {
+   "category": "微积分",
+   "name": "定积分浮点求值",
+   "ok": true,
+   "detail": "evalf(integrate(sqrt(1-x^2),x,0,1)) -> 0.785398 (0.03s)"
+  },
+  {
+   "category": "线性代数",
+   "name": "2x2 行列式",
+   "ok": true,
+   "detail": "det([[1,2],[3,4]]) -> -2 (0.03s)"
+  },
+  {
+   "category": "线性代数",
+   "name": "3x3 行列式",
+   "ok": true,
+   "detail": "det([[1,2,3],[0,1,4],[5,6,0]]) -> 1 (0.01s)"
+  },
+  {
+   "category": "线性代数",
+   "name": "2x2 逆矩阵",
+   "ok": true,
+   "detail": "inv([[1,2],[3,4]]) -> [[-2, 1],   [3/2, -1/2]] (0.03s)"
+  },
+  {
+   "category": "线性代数",
+   "name": "矩阵秩",
+   "ok": true,
+   "detail": "rank([[1,2],[2,4]]) -> 1 (0.04s)"
+  },
+  {
+   "category": "线性代数",
+   "name": "矩阵转置",
+   "ok": true,
+   "detail": "tran([[1,2],[3,4]]) -> [[1, 3],   [2, 4]] (0.03s)"
+  },
+  {
+   "category": "线性代数",
+   "name": "矩阵乘法",
+   "ok": true,
+   "detail": "[[1,2],[3,4]]*[[1,0],[0,1]] -> [[1, 2],   [3, 4]] (0.03s)"
+  },
+  {
+   "category": "三角/对数",
+   "name": "sin(pi/6)",
+   "ok": true,
+   "detail": "sin(pi/6) -> 1/2 (0.02s)"
+  },
+  {
+   "category": "三角/对数",
+   "name": "cos(pi/3)",
+   "ok": true,
+   "detail": "cos(pi/3) -> 1/2 (0.02s)"
+  },
+  {
+   "category": "三角/对数",
+   "name": "tan(pi/4)",
+   "ok": true,
+   "detail": "tan(pi/4) -> 1 (0.02s)"
+  },
+  {
+   "category": "三角/对数",
+   "name": "asin(1/2)",
+   "ok": true,
+   "detail": "asin(1/2) -> 1/6*pi (0.02s)"
+  },
+  {
+   "category": "三角/对数",
+   "name": "acos(1/2)",
+   "ok": true,
+   "detail": "acos(1/2) -> 1/3*pi (0.03s)"
+  },
+  {
+   "category": "三角/对数",
+   "name": "atan(1)",
+   "ok": true,
+   "detail": "atan(1) -> 1/4*pi (0.02s)"
+  },
+  {
+   "category": "三角/对数",
+   "name": "exp(0)",
+   "ok": true,
+   "detail": "exp(0) -> 1 (0.03s)"
+  },
+  {
+   "category": "三角/对数",
+   "name": "ln(exp(2))",
+   "ok": true,
+   "detail": "ln(exp(2)) -> 2 (0.03s)"
+  },
+  {
+   "category": "三角/对数",
+   "name": "sqrt(2)^2",
+   "ok": true,
+   "detail": "sqrt(2)^2 -> 2 (0.02s)"
+  },
+  {
+   "category": "三角/对数",
+   "name": "sqrt(16)",
+   "ok": true,
+   "detail": "sqrt(16) -> 4 (0.02s)"
+  },
+  {
+   "category": "数论",
+   "name": "素性判定",
+   "ok": true,
+   "detail": "isprime(97) -> true (0.02s)"
+  },
+  {
+   "category": "数论",
+   "name": "素因数分解",
+   "ok": true,
+   "detail": "ifactors(60) -> [2, 2, 3, 1, 5, 1] (0.02s)"
+  },
+  {
+   "category": "数论",
+   "name": "下一个素数",
+   "ok": true,
+   "detail": "nextprime(10) -> 11 (0.02s)"
+  },
+  {
+   "category": "变量与函数",
+   "name": "赋值 a:=5",
+   "ok": true,
+   "detail": "a:=5 -> 5 (0.03s)"
+  },
+  {
+   "category": "变量与函数",
+   "name": "引用变量 a+1",
+   "ok": true,
+   "detail": "a+1 -> 6 (0.02s)"
+  },
+  {
+   "category": "变量与函数",
+   "name": "函数定义 f(x)",
+   "ok": true,
+   "detail": "f(x):=x^2+1 -> (x)->x^2+1 (0.03s)"
+  },
+  {
+   "category": "变量与函数",
+   "name": "函数调用 f(3)",
+   "ok": true,
+   "detail": "f(3) -> 10 (0.02s)"
+  },
+  {
+   "category": "界面",
+   "name": "设备端PNG截屏+压缩",
+   "ok": true,
+   "detail": "PNG 2174B, base64 3024B (raw 307200B, 1/102), 0.11s"
+  },
+  {
+   "category": "界面",
+   "name": "F1 algebra菜单",
+   "ok": true,
+   "detail": "diff_px=2871, ESC复原=True"
+  },
+  {
+   "category": "界面",
+   "name": "F2 calculus菜单",
+   "ok": true,
+   "detail": "diff_px=1955, ESC复原=True"
+  },
+  {
+   "category": "界面",
+   "name": "F3 plot菜单",
+   "ok": true,
+   "detail": "diff_px=2996, ESC复原=True"
+  },
+  {
+   "category": "界面",
+   "name": "F4 chartab菜单",
+   "ok": true,
+   "detail": "diff_px=6212, ESC复原=True"
+  },
+  {
+   "category": "界面",
+   "name": "F5 File菜单",
+   "ok": true,
+   "detail": "diff_px=7206, ESC复原=True"
+  },
+  {
+   "category": "界面",
+   "name": "Setup/Config 屏幕",
+   "ok": true,
+   "detail": "diff_px=3787"
+  },
+  {
+   "category": "界面",
+   "name": "VARS 变量菜单",
+   "ok": true,
+   "detail": "diff_px=9764"
+  },
+  {
+   "category": "界面",
+   "name": "MATH 命令目录",
+   "ok": true,
+   "detail": "diff_px=7206"
+  },
+  {
+   "category": "界面",
+   "name": "CATALOG 全部命令",
+   "ok": true,
+   "detail": "diff_px=7206"
+  },
+  {
+   "category": "界面",
+   "name": "矩阵模板",
+   "ok": true,
+   "detail": "diff_px=9319"
+  },
+  {
+   "category": "界面",
+   "name": "绘图 plot(sin(x))",
+   "ok": true,
+   "detail": "diff_px=8952, 绿色曲线像素=211, 颜色数=3"
+  },
+  {
+   "category": "界面",
+   "name": "2D 数学编辑器/分式模板",
+   "ok": true,
+   "detail": "diff_px=907"
+  },
+  {
+   "category": "界面",
+   "name": "脚本编辑器 (PRGM)",
+   "ok": true,
+   "detail": "diff_px=1347"
+  },
+  {
+   "category": "界面",
+   "name": "保存会话+复位自动恢复",
+   "ok": true,
+   "detail": "42=42, 历史区差异=139 px"
+  },
+  {
+   "category": "上位机助手",
+   "name": "TI-84 CE 键盘布局(50键)",
+   "ok": true,
+   "detail": "keys=50, 无重叠越界"
+  },
+  {
+   "category": "上位机助手",
+   "name": "2nd/alpha 二次功能映射",
+   "ok": true,
+   "detail": "2nd+x²->sqrt(, 2nd+sin->asin(, 顶排 F1-F5/F6-F10/F11-F15"
+  },
+  {
+   "category": "上位机助手",
+   "name": "串口连接(不重板)",
+   "ok": true,
+   "detail": "端口 COM3"
+  },
+  {
+   "category": "上位机助手",
+   "name": "虚拟键盘输入 2+3",
+   "ok": true,
+   "detail": "最近结果：2+3 => 5"
+  },
+  {
+   "category": "上位机助手",
+   "name": "2nd+x² -> sqrt(9)=3",
+   "ok": true,
+   "detail": "最近结果：sqrt(9) => 3"
+  },
+  {
+   "category": "上位机助手",
+   "name": "助手截屏预览",
+   "ok": true,
+   "detail": "PNG 2415B 0.11s"
+  },
+  {
+   "category": "上位机助手",
+   "name": "AnySearch 联网搜索",
+   "ok": true,
+   "detail": "exit=0, 返回 925 字符"
+  }
+ ]
+}

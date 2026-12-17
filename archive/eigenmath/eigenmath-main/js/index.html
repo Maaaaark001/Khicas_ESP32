@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eigenmath 计算器 · 浏览器版</title>
+<meta name="description" content="Eigenmath 符号数学引擎的浏览器界面：符号运算、微积分、线性代数、复数、绘图与量子计算模拟。">
+<style>
+/* ==========================================================================
+   Eigenmath 浏览器界面
+   零依赖单文件界面。引擎为同目录下的 eigenmath.js。
+   ========================================================================== */
+
+/* ---------- 设计令牌 ---------- */
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+             "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+               "Liberation Mono", "Courier New", monospace;
+  --font-math: "Times New Roman", Times, Georgia, "Songti SC", serif;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  --dur: 160ms;
+  --ease: cubic-bezier(.4, 0, .2, 1);
+}
+
+/* ---------- 浅色主题 ---------- */
+html[data-theme="light"] {
+  --bg: #eef1f7;
+  --bg-accent: radial-gradient(1200px 600px at 12% -10%, #dbe4ff 0%, transparent 60%),
+               radial-gradient(900px 500px at 100% 0%, #d7f5ef 0%, transparent 55%);
+  --surface: #ffffff;
+  --surface-2: #f6f8fc;
+  --surface-3: #eceff6;
+  --border: #dde3ee;
+  --border-strong: #c6cfe0;
+  --text: #131a2a;
+  --text-dim: #5b6780;
+  --text-faint: #8a94a8;
+  --brand: #3b5bdb;
+  --brand-hover: #2f4bc4;
+  --brand-soft: #e7ecff;
+  --accent: #0c8599;
+  --success: #12805c;
+  --danger: #c92a2a;
+  --danger-soft: #fff0f0;
+  --output-bg: #fbfcfe;
+  --shadow-sm: 0 1px 2px rgba(19, 26, 42, .06);
+  --shadow: 0 4px 16px rgba(19, 26, 42, .08);
+  --shadow-lg: 0 18px 48px rgba(19, 26, 42, .14);
+  --gutter-bg: #f6f8fc;
+  --gutter-text: #9aa4b8;
+  --selection: #cdd8ff;
+}
+
+/* ---------- 深色主题 ---------- */
+html[data-theme="dark"] {
+  --bg: #0b1020;
+  --bg-accent: radial-gradient(1200px 600px at 10% -12%, #1b2a5e 0%, transparent 58%),
+               radial-gradient(900px 520px at 100% 0%, #0d3b3a 0%, transparent 52%);
+  --surface: #121a2e;
+  --surface-2: #172038;
+  --surface-3: #1e2942;
+  --border: #263252;
+  --border-strong: #35456b;
+  --text: #e8eefc;
+  --text-dim: #9fb0d0;
+  --text-faint: #6d7d9c;
+  --brand: #6b8afd;
+  --brand-hover: #8098ff;
+  --brand-soft: #1c2748;
+  --accent: #35c2c2;
+  --success: #38d39f;
+  --danger: #ff7b72;
+  --danger-soft: #2a1620;
+  --output-bg: #0e1626;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+  --shadow: 0 4px 18px rgba(0, 0, 0, .45);
+  --shadow-lg: 0 20px 56px rgba(0, 0, 0, .6);
+  --gutter-bg: #0e1626;
+  --gutter-text: #55658a;
+  --selection: #2d3f77;
+}
+
+/* ---------- 基础 ---------- */
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text);
+  background-color: var(--bg);
+  background-image: var(--bg-accent);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection { background: var(--selection); }
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 细滚动条 */
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover { background-clip: padding-box; }
+
+/* ---------- 页面骨架 ---------- */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding: var(--sp-4);
+  gap: var(--sp-3);
+  max-width: 1680px;
+  margin: 0 auto;
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-right: auto;
+  min-width: 0;
+}
+
+.brand__mark {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(140deg, var(--brand), var(--accent));
+  color: #fff;
+  font-family: var(--font-math);
+  font-size: 21px;
+  font-style: italic;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(59, 91, 219, .35);
+  user-select: none;
+}
+
+.brand__text { min-width: 0; }
+
+.brand__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+
+.brand__subtitle {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+
+/* ---------- 控件 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--dur) var(--ease),
+              border-color var(--dur) var(--ease),
+              transform var(--dur) var(--ease),
+              box-shadow var(--dur) var(--ease);
+}
+
+.btn:hover {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+}
+
+.btn:active { transform: translateY(1px); }
+
+.btn--primary {
+  color: #fff;
+  background: linear-gradient(140deg, var(--brand), var(--brand-hover));
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(59, 91, 219, .32);
+}
+
+.btn--primary:hover {
+  background: linear-gradient(140deg, var(--brand-hover), var(--brand));
+  border-color: transparent;
+  box-shadow: 0 6px 20px rgba(59, 91, 219, .42);
+}
+
+.btn--icon {
+  padding: 8px 10px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.btn__kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .22);
+  border: 1px solid rgba(255, 255, 255, .28);
+}
+
+.btn--ghost .btn__kbd {
+  background: var(--surface-3);
+  border-color: var(--border);
+  color: var(--text-dim);
+}
+
+.select {
+  padding: 8px 34px 8px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background-color: var(--surface-2);
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23808ba0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5l4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  max-width: 260px;
+  appearance: none;
+  transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+
+.select:hover { border-color: var(--border-strong); background-color: var(--surface-3); }
+
+/* ---------- 分栏工作区 ---------- */
+.workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) 10px minmax(280px, 1fr);
+  gap: 0;
+  min-height: 0;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.pane--input { border-radius: var(--radius-lg) 0 0 var(--radius-lg); }
+.pane--output { border-radius: 0 var(--radius-lg) var(--radius-lg) 0; }
+
+.pane__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 10px var(--sp-4);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+
+.pane__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.pane__meta {
+  margin-left: auto;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+  color: var(--text-faint);
+}
+
+.pane__body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+}
+
+/* ---------- 编辑器 ---------- */
+.editor {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  background: var(--output-bg);
+}
+
+.editor__gutter {
+  flex: none;
+  width: 52px;
+  padding: 16px 10px 16px 0;
+  overflow: hidden;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--gutter-text);
+  background: var(--gutter-bg);
+  border-right: 1px solid var(--border);
+  user-select: none;
+  white-space: pre;
+}
+
+.editor__input {
+  flex: 1;
+  min-width: 0;
+  padding: 16px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  resize: none;
+  outline: none;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+
+.editor__input::placeholder { color: var(--text-faint); }
+
+/* ---------- 拖拽分隔条 ---------- */
+.gutter {
+  position: relative;
+  cursor: col-resize;
+  background: transparent;
+}
+
+.gutter::before {
+  content: "";
+  position: absolute;
+  inset: 0 4px;
+  border-radius: 99px;
+  background: var(--border);
+  transition: background var(--dur) var(--ease);
+}
+
+.gutter:hover::before,
+.gutter.is-active::before { background: var(--brand); }
+
+.gutter__handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  border-radius: 99px;
+  background: var(--border-strong);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.gutter:hover .gutter__handle,
+.gutter.is-active .gutter__handle { opacity: 1; }
+
+/* ---------- 结果区 ---------- */
+.output {
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-5);
+  overflow: auto;
+  background: var(--output-bg);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+/* 引擎输出的公式与图像 */
+.output svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 6px 0;
+}
+
+.output span {
+  font-family: var(--font-mono) !important;
+  color: inherit;
+}
+
+.output .eigenmath-info { color: var(--accent) !important; }
+
+.output .eigenmath-error {
+  color: var(--danger) !important;
+  background: var(--danger-soft);
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--danger);
+  font-weight: 550;
+}
+
+/* 空状态 */
+.empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  color: var(--text-faint);
+  font-family: var(--font-ui);
+}
+
+.empty__icon {
+  font-family: var(--font-math);
+  font-size: 40px;
+  font-style: italic;
+  line-height: 1;
+  color: var(--border-strong);
+}
+
+.empty__title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.empty__hint { font-size: 13px; max-width: 42ch; }
+
+.empty kbd {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+
+/* 运行中 */
+.busy .output { opacity: .55; }
+
+.spinner {
+  display: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, .4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+
+.busy .spinner { display: block; }
+.busy .btn--primary .btn__label { opacity: .75; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- 底栏 ---------- */
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  padding: 7px var(--sp-4);
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.statusbar__item { display: inline-flex; align-items: center; gap: 6px; }
+
+.statusbar__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  flex: none;
+}
+
+.statusbar__sep { color: var(--border-strong); }
+
+.statusbar__spacer { margin-left: auto; }
+
+.statusbar a { color: var(--brand); text-decoration: none; }
+.statusbar a:hover { text-decoration: underline; }
+
+/* ---------- 轻提示 ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 20px);
+  padding: 10px 18px;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+  z-index: 50;
+}
+
+.toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 900px) {
+  .app { padding: var(--sp-3); gap: var(--sp-2); }
+
+  .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(180px, 1fr) 10px minmax(180px, 1fr);
+  }
+
+  .gutter { cursor: row-resize; }
+  .gutter::before { inset: 4px 0; }
+  .gutter__handle { width: 40px; height: 4px; }
+
+  .pane--input { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .pane--output { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+
+  .brand__subtitle { display: none; }
+  .output { padding: var(--sp-4); }
+  .topbar { padding: var(--sp-3); }
+}
+
+@media (max-width: 620px) {
+  /* 顶栏分两行：第一行品牌，第二行示例选择，第三行操作按钮。
+     选择框独占一行、运行按钮撑满，避免按钮挤在一起或不对称换行。 */
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-2);
+  }
+
+  .brand { margin-right: 0; }
+
+  .topbar__actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: var(--sp-2);
+  }
+
+  .select {
+    grid-column: 1 / -1;
+    max-width: none;
+    width: 100%;
+  }
+
+  .btn { justify-content: center; }
+
+  .brand__mark { width: 36px; height: 36px; font-size: 18px; }
+  .brand__title { font-size: 15px; }
+  .statusbar { font-size: 11.5px; }
+  .statusbar__spacer { display: none; }
+
+  /* 窄屏下把行号槽收窄，给代码留出更多宽度；代码本身可横向滚动 */
+  .editor__gutter { width: 38px; padding-right: 6px; font-size: 13px; }
+  .editor__input { padding: 12px 10px; font-size: 13px; }
+  .pane__meta { font-size: 11.5px; }
+}
+
+/* 极窄屏（手机竖屏）：进一步压缩按钮，保证三个按钮始终在同一行 */
+@media (max-width: 430px) {
+  .topbar__actions { grid-template-columns: 1fr auto auto; }
+  .btn { padding: 8px 11px; font-size: 13.5px; gap: 5px; }
+  .btn--primary .btn__kbd { display: none; }
+  .brand__subtitle { display: none; }
+  .pane__head { padding: 9px var(--sp-3); }
+  .output { padding: var(--sp-3); }
+}
+
+/* ---------- 打印 ---------- */
+@media print {
+  .topbar__actions, .gutter, .statusbar, .editor__gutter { display: none; }
+  .app { height: auto; padding: 0; }
+  .workspace { grid-template-columns: 1fr; }
+  .pane { box-shadow: none; border: 0; }
+  .pane--input { display: none; }
+  .output { overflow: visible; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- ================= 顶栏 ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand__mark" aria-hidden="true">e</div>
+      <div class="brand__text">
+        <h1 class="brand__title">Eigenmath 计算器</h1>
+        <p class="brand__subtitle">符号运算 · 微积分 · 线性代数 · 复数 · 绘图 · 量子计算模拟</p>
+      </div>
+    </div>
+
+    <div class="topbar__actions">
+      <label class="sr-only" for="examples" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">示例脚本</label>
+      <select class="select" id="examples" title="载入一个示例脚本">
+        <option value="">载入示例…</option>
+      </select>
+
+      <button class="btn btn--ghost" id="btn-clear" type="button" title="清空脚本与结果">
+        <span aria-hidden="true">✦</span> 清空
+      </button>
+
+      <button class="btn btn--ghost btn--icon" id="btn-theme" type="button"
+              title="切换浅色 / 深色主题" aria-label="切换主题">
+        <span id="theme-icon" aria-hidden="true">◐</span>
+      </button>
+
+      <button class="btn btn--primary" id="btn-run" type="button" title="运行脚本（Ctrl/⌘ + Enter）">
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="btn__label">运行</span>
+        <span class="btn__kbd">⌘↵</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= 工作区 ================= -->
+  <main class="workspace" id="workspace">
+
+    <section class="pane pane--input" aria-label="脚本编辑区">
+      <div class="pane__head">
+        <h2 class="pane__title">脚本</h2>
+        <span class="pane__meta" id="script-meta">0 行</span>
+      </div>
+      <div class="pane__body">
+        <div class="editor">
+          <div class="editor__gutter" id="gutter" aria-hidden="true">1</div>
+          <textarea class="editor__input" id="stdin" spellcheck="false"
+                    autocomplete="off" autocapitalize="off" autocorrect="off"
+                    wrap="off" aria-label="Eigenmath 脚本"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <div class="gutter" id="gutter-drag" role="separator" aria-orientation="vertical"
+         tabindex="0" aria-label="拖动调整左右宽度">
+      <div class="gutter__handle" aria-hidden="true"></div>
+    </div>
+
+    <section class="pane pane--output" aria-label="结果区">
+      <div class="pane__head">
+        <h2 class="pane__title">结果</h2>
+        <span class="pane__meta" id="output-meta">—</span>
+      </div>
+      <div class="pane__body">
+        <div class="output" id="stdout" role="log" aria-live="polite" aria-atomic="false"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= 底栏 ================= -->
+  <footer class="statusbar">
+    <span class="statusbar__item"><span class="statusbar__dot" aria-hidden="true"></span>引擎就绪</span>
+    <span class="statusbar__sep">·</span>
+    <span class="statusbar__item" id="status-time">尚未运行</span>
+    <span class="statusbar__sep">·</span>
+    <span class="statusbar__item" id="status-count">0 条结果</span>
+    <span class="statusbar__spacer"></span>
+    <span class="statusbar__item">按 <kbd style="font-family:var(--font-mono)">Ctrl/⌘ + Enter</kbd> 运行</span>
+  </footer>
+
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- 引擎：读取 #stdin 的值，把结果写入 #stdout -->
+<script src="eigenmath.js"></script>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ======================================================================
+     示例脚本
+     ====================================================================== */
+
+  var EXAMPLES = [
+    {
+      name: "快速上手：大整数与导数",
+      script: [
+        "-- Eigenmath 支持任意精度整数与有理数运算",
+        "212^17",
+        "",
+        "-- 导数：d(函数, 自变量)",
+        "d(sin(x),x)",
+        "",
+        "-- 有理数不会被转成小数",
+        "1/2 + 1/3",
+        "",
+        "-- 要小数就显式用 float",
+        "float(pi)",
+        "",
+        "-- last 保存上一个结果",
+        "last"
+      ].join("\n")
+    },
+    {
+      name: "微积分：积分与定积分",
+      script: [
+        "-- 不定积分",
+        "integral(x^2,x)",
+        "",
+        "-- 多重积分：先对 y 再对 x",
+        "integral(x y, x, y)",
+        "",
+        "-- 定积分：defint(函数, 变量, 下限, 上限)",
+        "defint(x^2, x, 0, 1)",
+        "",
+        "-- 半圆区域上的二重积分",
+        "defint(x^2, y, 0, sqrt(1 - x^2), x, -1, 1)",
+        "",
+        "-- 三角函数的定积分用指数形式更省力",
+        "f = sin(t)^4 - 2 cos(t/2)^3 sin(t)",
+        "f = expform(f)",
+        "defint(f, t, 0, 2 pi)"
+      ].join("\n")
+    },
+    {
+      name: "线性代数：矩阵求逆与解方程",
+      script: [
+        "A = ((3,7),(1,-9))",
+        "B = (16,-22)",
+        "",
+        "-- 矩阵乘法用 dot（不是 A B）",
+        "X = dot(inv(A),B)",
+        "X",
+        "",
+        "-- 验证逆矩阵公式",
+        "M = ((a,b),(c,d))",
+        "inv(M) == adj(M) / det(M)",
+        "",
+        "-- 特征向量：每列是一个特征向量",
+        "S = ((3,5),(5,3))",
+        "Q = eigenvec(S)",
+        "D = dot(transpose(Q),S,Q)",
+        "D"
+      ].join("\n")
+    },
+    {
+      name: "复数：极坐标与直角坐标",
+      script: [
+        "-- i 已经初始化为 sqrt(-1)",
+        "i^2",
+        "",
+        "-- 极坐标形式",
+        "polar(1 + i)",
+        "",
+        "-- 转回直角坐标",
+        "rect(polar(1 + i))",
+        "",
+        "-- 复数的模、辐角、共轭",
+        "abs(3 + 4 i)",
+        "arg(1 + i)",
+        "conj(x + i y)",
+        "",
+        "-- 分母是复数的化简",
+        "1/(2 - i)"
+      ].join("\n")
+    },
+    {
+      name: "绘图：函数曲线",
+      script: [
+        "-- 默认自变量是字面量 x",
+        "xrange = (-2,2)",
+        "yrange = (-2,6)",
+        "draw(x^2)",
+        "",
+        "-- 带渐近线的函数",
+        "xrange = (-5,5)",
+        "yrange = (-5,5)",
+        "draw(1/x)",
+        "",
+        "-- 三角曲线",
+        "xrange = (-2 pi, 2 pi)",
+        "yrange = (-2,2)",
+        "draw(sin(x))"
+      ].join("\n")
+    },
+    {
+      name: "绘图：参数方程",
+      script: [
+        "-- f 是向量时进入参数绘图模式",
+        "xrange = (-10,10)",
+        "yrange = (-10,10)",
+        "trange = (0, 2 pi)",
+        "f = 5 (cos(theta), sin(theta))",
+        "draw(f, theta)",
+        "",
+        "-- 利萨如曲线",
+        "trange = (0, 2 pi)",
+        "g = (8 sin(3 t), 8 sin(4 t))",
+        "draw(g, t)"
+      ].join("\n")
+    },
+    {
+      name: "自定义函数与模板函数",
+      script: [
+        "-- 自定义函数",
+        "f(x) = sin(x)/x",
+        "f(pi/2)",
+        "",
+        "-- 用 eval 在函数体里做代换",
+        "h(f,a,b) = eval(f,x,b) - eval(f,x,a)",
+        "h(x^2, 1, 2)",
+        "",
+        "-- 模板函数：参数列表决定依赖关系",
+        "d(g(x), x)",
+        "d(g(x), y)",
+        "",
+        "-- 用模板函数验证向量恒等式 div(curl F) == 0",
+        "F = (Fx(), Fy(), Fz())",
+        "div(curl(F))"
+      ].join("\n")
+    },
+    {
+      name: "量子计算：CNOT 门真值表",
+      script: [
+        "-- 2 个量子比特，态向量有 2^2 = 4 个分量",
+        "U(psi) = rotate(psi, C,0, X,1)   -- CNOT：控制位 0，目标位 1",
+        "",
+        "ket00 = (1,0,0,0)",
+        "ket01 = (0,1,0,0)",
+        "ket10 = (0,0,1,0)",
+        "ket11 = (0,0,0,1)",
+        "",
+        "-- 目标位在控制位为 1 时翻转，四条都应为 1",
+        "U(ket00) == ket00",
+        "U(ket01) == ket11",
+        "U(ket10) == ket10",
+        "U(ket11) == ket01",
+        "",
+        "-- 单量子比特 Hadamard 门",
+        "psi = (1,0)",
+        "rotate(psi, H,0)"
+      ].join("\n")
+    },
+    {
+      name: "量子计算：概率分布与期望值",
+      script: [
+        "n = 4",
+        "N = 2^n",
+        "",
+        "-- 初态 |0>",
+        "psi = zero(N)",
+        "psi[1] = 1",
+        "",
+        "-- 施加 Hadamard 门到每个量子比特",
+        "for(k,0,n-1, psi = rotate(psi, H,k))",
+        "",
+        "-- 概率分布 P = psi conj(psi)",
+        "P = psi conj(psi)",
+        "float(P[1])",
+        "",
+        "-- 期望值",
+        "sum(k,1,N, (k - 1) P[k])"
+      ].join("\n")
+    },
+    {
+      name: "数列、级数与特殊函数",
+      script: [
+        "-- 求和与连乘",
+        "sum(k,1,100,k)",
+        "product(k,1,10,k)",
+        "",
+        "-- 泰勒展开：taylor(函数, 变量, 阶数)",
+        "taylor(1/(1-x), x, 5)",
+        "",
+        "-- 组合数、阶乘",
+        "choose(52,5)",
+        "10!",
+        "",
+        "-- Gamma 函数与误差函数",
+        "tgamma(4)",
+        "lgamma(0.5)",
+        "d(erf(x),x)"
+      ].join("\n")
+    },
+    {
+      name: "多项式求根",
+      script: [
+        "-- 有理根",
+        "p = (x + 1) (x - 2)",
+        "roots(p, x)",
+        "",
+        "-- 找不到有理根时返回 nil，用 infixform 才能看到",
+        "q = x^2 + 1",
+        "infixform(roots(q,x))",
+        "",
+        "-- 数值求根（可以有复数根）",
+        "r = x^5 - 1",
+        "nroots(r, x)",
+        "",
+        "-- 验证：把根代回多项式",
+        "float(roots((x-1)(x-3), x))"
+      ].join("\n")
+    },
+    {
+      name: "单位与量纲",
+      script: [
+        "meter = \"m\"",
+        "second = \"s\"",
+        "kilogram = \"kg\"",
+        "",
+        "v = 1.2 meter / second",
+        "v",
+        "",
+        "-- 普朗克常量，把导出单位换算到基本单位",
+        "joule = kilogram meter^2 / second^2",
+        "h = 6.626 10^(-34) joule second",
+        "h"
+      ].join("\n")
+    }
+  ];
+
+  /* ======================================================================
+     元素引用
+     ====================================================================== */
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var app = $("app");
+  var stdinEl = $("stdin");
+  var stdoutEl = $("stdout");
+  var gutterEl = $("gutter");
+  var scriptMeta = $("script-meta");
+  var outputMeta = $("output-meta");
+  var statusTime = $("status-time");
+  var statusCount = $("status-count");
+  var btnRun = $("btn-run");
+  var btnClear = $("btn-clear");
+  var btnTheme = $("btn-theme");
+  var themeIcon = $("theme-icon");
+  var examplesEl = $("examples");
+  var toastEl = $("toast");
+  var gutterDrag = $("gutter-drag");
+  var workspace = $("workspace");
+
+  var STORAGE_KEY = "eigenmath.ui.v1";
+  var EMPTY_MARKUP =
+    '<div class="empty">' +
+      '<div class="empty__icon" aria-hidden="true">∫</div>' +
+      '<div class="empty__title">还没有结果</div>' +
+      '<div class="empty__hint">在左侧写脚本，然后按 <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> 或点「运行」。' +
+      '想快速试试，用顶部的「载入示例」。</div>' +
+    '</div>';
+
+  /* ======================================================================
+     状态与持久化
+     ====================================================================== */
+
+  var state = {
+    theme: "auto",
+    ratio: 0.5,
+    script: ""
+  };
+
+  var autorun = false;
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) { /* 隐私模式下忽略 */ }
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      if (saved && typeof saved === "object") {
+        if (saved.theme === "light" || saved.theme === "dark" || saved.theme === "auto")
+          state.theme = saved.theme;
+        if (typeof saved.ratio === "number" && saved.ratio > 0.15 && saved.ratio < 0.85)
+          state.ratio = saved.ratio;
+        if (typeof saved.script === "string")
+          state.script = saved.script;
+      }
+    } catch (e) { /* 忽略损坏的数据 */ }
+  }
+
+  /* ======================================================================
+     主题
+     ====================================================================== */
+
+  var mql = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+  function resolvedTheme() {
+    if (state.theme === "auto")
+      return (mql && mql.matches) ? "dark" : "light";
+    return state.theme;
+  }
+
+  function applyTheme() {
+    var t = resolvedTheme();
+    document.documentElement.setAttribute("data-theme", t);
+    themeIcon.textContent = t === "dark" ? "☀" : "☾";
+    btnTheme.title = t === "dark" ? "切换到浅色主题" : "切换到深色主题";
+    // 让浏览器原生控件（滚动条等）跟随主题
+    document.documentElement.style.colorScheme = t;
+  }
+
+  function cycleTheme() {
+    // auto → light → dark → auto
+    state.theme = state.theme === "auto" ? "light"
+                : state.theme === "light" ? "dark"
+                : "auto";
+    applyTheme();
+    save();
+    toast(state.theme === "auto" ? "主题：跟随系统"
+        : state.theme === "light" ? "主题：浅色" : "主题：深色");
+  }
+
+  if (mql) {
+    var onScheme = function () { if (state.theme === "auto") applyTheme(); };
+    if (mql.addEventListener) mql.addEventListener("change", onScheme);
+    else if (mql.addListener) mql.addListener(onScheme);
+  }
+
+  /* ======================================================================
+     轻提示
+     ====================================================================== */
+
+  var toastTimer = null;
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("is-visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove("is-visible");
+    }, 1800);
+  }
+
+  /* ======================================================================
+     编辑器：行号与统计
+     ====================================================================== */
+
+  function lineCount(text) {
+    if (text === "") return 1;
+    return text.split("\n").length;
+  }
+
+  function refreshGutter() {
+    var n = lineCount(stdinEl.value);
+    var out = "";
+    for (var i = 1; i <= n; i++) out += i + "\n";
+    gutterEl.textContent = out;
+    scriptMeta.textContent = n + " 行";
+  }
+
+  function syncScroll() {
+    gutterEl.scrollTop = stdinEl.scrollTop;
+  }
+  function setScript(text, runAfter) {
+    stdinEl.value = text;
+    refreshGutter();
+    syncScroll();
+    state.script = text;
+    save();
+    if (runAfter) runScript();
+  }
+
+  /* ======================================================================
+     运行
+     ====================================================================== */
+
+  var running = false;
+
+  function renderEmpty() {
+    stdoutEl.innerHTML = EMPTY_MARKUP;
+    outputMeta.textContent = "—";
+  }
+
+  function countResults(html) {
+    // 引擎每产生一个结果就追加一个 <svg>（公式或图像）
+    return (html.match(/<svg/g) || []).length;
+  }
+
+  function runScript() {
+    if (running) return;
+
+    var src = stdinEl.value;
+
+    if (src.trim() === "") {
+      renderEmpty();
+      statusTime.textContent = "脚本为空";
+      statusCount.textContent = "0 条结果";
+      toast("脚本是空的，先写点东西吧");
+      return;
+    }
+
+    running = true;
+    app.classList.add("busy");
+    btnRun.disabled = true;
+
+    // 清空结果并给出即时反馈，然后把控制权交回浏览器再执行
+    stdoutEl.innerHTML = "";
+
+    setTimeout(function () {
+      var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+      var ok = true;
+      var errmsg = "";
+
+      try {
+        // 引擎的 run() 会读取 #stdin 的值并写入 #stdout
+        run();
+      } catch (e) {
+        ok = false;
+        errmsg = (e && e.message) ? e.message : String(e);
+      }
+
+      var t1 = (window.performance && performance.now) ? performance.now() : Date.now();
+      var ms = t1 - t0;
+
+      if (!ok) {
+        var box = document.createElement("div");
+        box.className = "eigenmath-error";
+        box.textContent = "界面错误：" + errmsg;
+        stdoutEl.appendChild(box);
+      }
+
+      var n = countResults(stdoutEl.innerHTML);
+
+      if (stdoutEl.innerHTML.trim() === "") renderEmpty();
+
+      outputMeta.textContent = n + " 条 · " + ms.toFixed(1) + " ms";
+      statusTime.textContent = "上次运行 " + ms.toFixed(1) + " ms";
+      statusCount.textContent = n + " 条结果";
+
+      app.classList.remove("busy");
+      btnRun.disabled = false;
+      running = false;
+    }, 16);
+  }
+
+  /* ======================================================================
+     分栏拖拽
+     ====================================================================== */
+
+  var dragging = false;
+
+  function isStacked() {
+    return window.matchMedia("(max-width: 900px)").matches;
+  }
+
+  function applyRatio(r) {
+    state.ratio = Math.min(0.85, Math.max(0.15, r));
+    if (isStacked()) {
+      workspace.style.gridTemplateColumns = "";
+      workspace.style.gridTemplateRows =
+        state.ratio * 100 + "% 10px " + (1 - state.ratio) * 100 + "%";
+      gutterDrag.setAttribute("aria-orientation", "horizontal");
+    } else {
+      workspace.style.gridTemplateRows = "";
+      workspace.style.gridTemplateColumns =
+        state.ratio * 100 + "% 10px " + (1 - state.ratio) * 100 + "%";
+      gutterDrag.setAttribute("aria-orientation", "vertical");
+    }
+  }
+
+  function pointerPos(ev) {
+    if (ev.touches && ev.touches.length) return { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+    return { x: ev.clientX, y: ev.clientY };
+  }
+
+  function onDragMove(ev) {
+    if (!dragging) return;
+    var p = pointerPos(ev);
+    var rect = workspace.getBoundingClientRect();
+    var r = isStacked()
+      ? (p.y - rect.top) / rect.height
+      : (p.x - rect.left) / rect.width;
+    applyRatio(r);
+    if (ev.cancelable) ev.preventDefault();
+  }
+
+  function onDragEnd() {
+    if (!dragging) return;
+    dragging = false;
+    gutterDrag.classList.remove("is-active");
+    document.body.style.userSelect = "";
+    document.body.style.cursor = "";
+    save();
+  }
+
+  gutterDrag.addEventListener("mousedown", function (ev) {
+    dragging = true;
+    gutterDrag.classList.add("is-active");
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = isStacked() ? "row-resize" : "col-resize";
+    ev.preventDefault();
+  });
+
+  gutterDrag.addEventListener("touchstart", function (ev) {
+    dragging = true;
+    gutterDrag.classList.add("is-active");
+  }, { passive: true });
+
+  window.addEventListener("mousemove", onDragMove);
+  window.addEventListener("mouseup", onDragEnd);
+  window.addEventListener("touchmove", onDragMove, { passive: false });
+  window.addEventListener("touchend", onDragEnd);
+
+  // 键盘也能调整分栏
+  gutterDrag.addEventListener("keydown", function (ev) {
+    var step = 0.03;
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") { applyRatio(state.ratio - step); save(); ev.preventDefault(); }
+    if (ev.key === "ArrowRight" || ev.key === "ArrowDown") { applyRatio(state.ratio + step); save(); ev.preventDefault(); }
+    if (ev.key === "Home") { applyRatio(0.5); save(); ev.preventDefault(); }
+  });
+
+  window.addEventListener("resize", function () { applyRatio(state.ratio); });
+
+  /* ======================================================================
+     事件绑定
+     ====================================================================== */
+
+  btnRun.addEventListener("click", runScript);
+
+  btnClear.addEventListener("click", function () {
+    setScript("");
+    renderEmpty();
+    statusTime.textContent = "尚未运行";
+    statusCount.textContent = "0 条结果";
+    stdinEl.focus();
+    toast("已清空");
+  });
+
+  btnTheme.addEventListener("click", cycleTheme);
+
+  stdinEl.addEventListener("input", function () {
+    refreshGutter();
+    state.script = stdinEl.value;
+    save();
+  });
+
+  stdinEl.addEventListener("scroll", syncScroll);
+
+  // Tab 插入制表符而不是切换焦点
+  stdinEl.addEventListener("keydown", function (ev) {
+    if (ev.key === "Tab" && !ev.shiftKey) {
+      ev.preventDefault();
+      var s = stdinEl.selectionStart;
+      var e = stdinEl.selectionEnd;
+      var v = stdinEl.value;
+      stdinEl.value = v.slice(0, s) + "    " + v.slice(e);
+      stdinEl.selectionStart = stdinEl.selectionEnd = s + 4;
+      refreshGutter();
+      state.script = stdinEl.value;
+      save();
+    }
+  });
+
+  // Ctrl/⌘ + Enter 运行；Shift + Enter 也能运行
+  document.addEventListener("keydown", function (ev) {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+      ev.preventDefault();
+      runScript();
+    }
+  });
+
+  // 示例脚本
+  EXAMPLES.forEach(function (ex, i) {
+    var opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = ex.name;
+    examplesEl.appendChild(opt);
+  });
+
+  examplesEl.addEventListener("change", function () {
+    var v = examplesEl.value;
+    if (v === "") return;
+    var ex = EXAMPLES[Number(v)];
+    examplesEl.value = "";
+    if (!ex) return;
+    setScript(ex.script, true);
+    toast("已载入：" + ex.name);
+  });
+
+  /* ======================================================================
+     启动
+     ====================================================================== */
+
+  // 可选：用 URL 参数覆盖初始状态，便于分享与嵌入。
+  //   index.html?theme=dark&example=5
+  //   index.html?theme=light&script=integral(x%5E2,x)&autorun=1
+  function applyUrlParams() {
+    var q;
+    try {
+      q = new URLSearchParams(window.location.search);
+    } catch (e) {
+      return null;
+    }
+
+    var t = q.get("theme");
+    if (t === "light" || t === "dark" || t === "auto") state.theme = t;
+
+    autorun = q.get("autorun") === "1" || q.get("autorun") === "true";
+
+    var ex = q.get("example");
+    if (ex !== null && ex !== "") {
+      var idx = Number(ex);
+      // 支持 1 基编号，也支持 0 基编号
+      if (idx >= 1 && idx <= EXAMPLES.length) idx -= 1;
+      if (EXAMPLES[idx]) return EXAMPLES[idx].script;
+    }
+
+    var s = q.get("script");
+    if (s) return s.replace(/\\n/g, "\n");
+
+    return null;
+  }
+
+  // 先读取本地保存的状态，再让 URL 参数覆盖它
+  load();
+  var urlScript = applyUrlParams();
+
+  applyTheme();
+  applyRatio(state.ratio);
+
+  if (urlScript !== null) {
+    setScript(urlScript, false);
+  } else if (state.script) {
+    stdinEl.value = state.script;
+    refreshGutter();
+    syncScroll();
+  } else {
+    // 首次访问：载入一个能立刻看到效果的示例
+    setScript(EXAMPLES[0].script, false);
+  }
+
+  renderEmpty();
+  stdinEl.focus();
+
+  if (autorun) runScript();
+})();
+</script>
+
+</body>
+</html>

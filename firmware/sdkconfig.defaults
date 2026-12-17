@@ -1,0 +1,52 @@
+# ESP32-S3 N16R8: 16 MB flash, 8 MB octal PSRAM, 240 MHz dual core.
+CONFIG_IDF_TARGET="esp32s3"
+
+# --- flash: the module has 16 MB; the stock default (2 MB) is wrong ---
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+
+# --- PSRAM: N16R8 uses octal (8-line) PSRAM at 80 MHz ---
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+
+# --- partitions: 4 MB app + ~12 MB storage ---
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# --- console: UART0 for the serial REPL; USB-Serial-JTAG stays as secondary ---
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
+
+# --- watchdog: the CAS worker owns CPU 1 and never yields during a long integral,
+# so IDLE1 must not be watched (CPU 0 keeps its idle watchdog for the UI) ---
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
+
+# --- heap: poisoning is off for speed (giac does tens of thousands of small
+# allocations per evaluation; comprehensive poisoning fills and checks every
+# freed byte). Turn it back on for a debugging build. The framebuffer overrun
+# it used to catch is now watched by the canary in ce_screen.c instead. ---
+CONFIG_HEAP_POISONING_DISABLED=y
+
+# --- cache: giac is ~1.1 MB of code with a pointer-chasing heap in PSRAM ---
+CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
+CONFIG_ESP32S3_DATA_CACHE_64KB=y
+
+# --- tasks ---
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_FREERTOS_HZ=1000
+
+# --- CPU: 240 MHz, both cores ---
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_FREERTOS_UNICORE=n
+
+# --- keep the binary small; the CAS is the payload ---
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+# Assertions print their expression: "assert failed: 0x403807dd" alone does not
+# say which check tripped, which cost a full debugging round.
+# CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT is not set
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
