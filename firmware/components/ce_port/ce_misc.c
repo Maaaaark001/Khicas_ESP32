@@ -85,7 +85,8 @@ float os_RealToFloat(const real_t *arg)
 
 		v = v * 100.0 + (b >> 4) * 10 + (b & 15);
 	}
-	v *= __builtin_pow(10.0, (double) arg->exp - 13.0);
+	/* 7 BCD bytes = 14 digits, value = 0.mantissa * 10^exp. */
+	v *= __builtin_pow(10.0, (double) arg->exp - 14.0);
 	return (float) (arg->sign ? -v : v);
 }
 
@@ -102,8 +103,8 @@ real_t os_FloatToReal(float f)
 	if (v != 0.0) {
 		while (v >= 1.0) { v /= 10.0; exp10++; }
 		while (v < 0.1) { v *= 10.0; exp10--; }
-		/* v is now in [0.1, 1) and the format stores it as 0.ddddddd */
-		r.exp = (int8_t) (exp10 + 1);
+		/* v is now in [0.1, 1) and the format stores it as 0.ddddddd * 10^exp. */
+		r.exp = (int8_t) exp10;
 	}
 	for (int i = 0; i < 7; i++) {
 		v *= 100.0;
@@ -360,4 +361,3 @@ int os_GetMatrixElement(const char *name, int row, int col, real_t *value)
 		*value = os_FloatToReal(0.0f);
 	return 1;
 }
-

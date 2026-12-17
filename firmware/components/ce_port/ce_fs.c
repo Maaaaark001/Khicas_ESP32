@@ -231,7 +231,13 @@ void os_ResAppVar(const char *name, uint16_t size)
  * the table: one entry per file, each one an AppVar. */
 #define CE_MAX_ENTRIES 64
 
-static char s_entry_name[CE_MAX_ENTRIES][CE_NAME_MAX];
+/* The shell's os_file_browser() reads the byte just before an entry pointer
+ * as an "archived" flag and skips the entry when it is non-zero. The pad row
+ * keeps that read in bounds (and zero) for the first entry. */
+static struct {
+	char pad[CE_NAME_MAX];
+	char name[CE_MAX_ENTRIES][CE_NAME_MAX];
+} s_sym = {{0}, {{0}}};
 static int s_entry_count;
 static int s_entry_pos;
 
@@ -247,7 +253,7 @@ static void ce_scan(void)
 	while ((e = readdir(d)) != NULL && s_entry_count < CE_MAX_ENTRIES) {
 		if (e->d_name[0] == '.')
 			continue;
-		ce_copy_name(s_entry_name[s_entry_count], CE_NAME_MAX, e->d_name);
+		ce_copy_name(s_sym.name[s_entry_count], CE_NAME_MAX, e->d_name);
 		s_entry_count++;
 	}
 	closedir(d);
@@ -256,7 +262,7 @@ static void ce_scan(void)
 void *os_GetSymTablePtr(void)
 {
 	ce_scan();
-	return s_entry_count > 0 ? (void *) &s_entry_name[0] : NULL;
+	return s_entry_count > 0 ? (void *) &s_sym.name[0] : NULL;
 }
 
 void *os_NextSymEntry(void *entry, uint24_t *type, uint24_t *nameLength,
@@ -265,17 +271,20 @@ void *os_NextSymEntry(void *entry, uint24_t *type, uint24_t *nameLength,
 	int i;
 
 	(void) entry;
-	(void) data;
 	if (type != NULL)
 		*type = 21;
 	if (s_entry_pos >= s_entry_count)
 		return NULL;
 	i = s_entry_pos++;
 	if (nameLength != NULL)
-		*nameLength = (uint24_t) strlen(s_entry_name[i]);
+		*nameLength = (uint24_t) strlen(s_sym.name[i]);
 	if (name != NULL)
-		strcpy(name, s_entry_name[i]);
-	return (void *) &s_entry_name[i];
+		strcpy(name, s_sym.name[i]);
+	/* os_file_browser() treats a NULL data pointer as "skip this entry"; the
+	 * bytes are loaded later by name, so a non-null marker is enough. */
+	if (data != NULL)
+		*data = (void *) &s_sym.name[i];
+	return (void *) &s_sym.name[i];
 }
 
 /* The shell calls this to find scratch space; report the space we have. */

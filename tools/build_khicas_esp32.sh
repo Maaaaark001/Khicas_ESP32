@@ -8,7 +8,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 source /c/Espressif/tools/esp-idf-env.sh >/dev/null 2>&1
 FEAT='-DWITH_UNITS -DWITH_LAPLACE -DWITH_DESOLVE -DWITH_EQW -DWITH_PLOT -DWITH_TABVAR -DWITH_QUAD -DNO_MODFACTOR'
-CXXFLAGS="-std=c++14 -fno-rtti -fno-exceptions -O3 -fomit-frame-pointer -fno-strict-aliasing -Ifirmware/components/khicas/shim -Ifirmware/components/ce_port/include -Igiac-port -Iti-ce-main/src -Iti-ce-main/src/tommath -DMP_31BIT -DDUBLEVAL -DTICE -DHAVE_CONFIG_H -DIN_GIAC -DXLIGHT -DCOMPILE_FOR_STABILITY -DESP32_PORT -DWITH_MYOSTREAM $FEAT -include firmware/components/khicas/shim/ce_shell_prelude.h -w"
+CXXFLAGS="-std=c++14 -fno-rtti -fno-exceptions -O3 -fomit-frame-pointer -fno-strict-aliasing -Ifirmware/components/khicas/shim -Ifirmware/components/ce_port/include -Igiac-port -Iti-ce-main/src -Iti-ce-main/src/tommath -DMP_31BIT -DDOUBLEVAL -DTICE -DHAVE_CONFIG_H -DIN_GIAC -DXLIGHT -DCOMPILE_FOR_STABILITY -DESP32_PORT -DWITH_MYOSTREAM -DRELEASE -DWITH_SHEET $FEAT -include firmware/components/khicas/shim/ce_shell_prelude.h -w"
 CFLAGS="-O3 -Ifirmware/components/ce_port/include -Iti-ce-main/src -DMP_31BIT -DTICE -DESP32_PORT -w"
 mkdir -p logs/kobj
 ok=0; bad=0; failed=''; total=0
