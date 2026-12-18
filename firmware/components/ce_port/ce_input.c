@@ -20,6 +20,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "driver/uart.h"
+#include "driver/gpio.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_log.h"
 
@@ -58,39 +59,6 @@ static int ascii_to_key(int ch)
 	return 0;
 }
 
-/* ASCII -> CE scan code, for the paths that poll os_GetCSC() directly (the splash
- * screen and the file browser read it that way). */
-static uint16_t ascii_to_sk(int ch)
-{
-	switch (ch) {
-	case '0': return sk_0;
-	case '1': return sk_1;
-	case '2': return sk_2;
-	case '3': return sk_3;
-	case '4': return sk_4;
-	case '5': return sk_5;
-	case '6': return sk_6;
-	case '7': return sk_7;
-	case '8': return sk_8;
-	case '9': return sk_9;
-	case '.': return sk_DecPnt;
-	case ',': return sk_Comma;
-	case '+': return sk_Add;
-	case '-': return sk_Sub;
-	case '*': return sk_Mul;
-	case '/': return sk_Div;
-	case '(': return sk_LParen;
-	case ')': return sk_RParen;
-	case '^': return sk_Power;
-	case '\r':
-	case '\n': return sk_Enter;
-	case 8:
-	case 127: return sk_Del;
-	case 27: return sk_Clear;
-	default: return 0;
-	}
-}
-
 void ce_input_init(void)
 {
 	s_keys = xQueueCreate(16, sizeof(uint16_t));
@@ -100,25 +68,32 @@ void ce_input_init(void)
 void ce_input_feed_ascii(int ch)
 {
 	int key = ascii_to_key(ch);
-	uint16_t sk = ascii_to_sk(ch);
 
 	/* Only the KEY_* queue is fed: getkey() consumes that one directly, and it
 	 * also polls os_GetCSC() in the same loop, so queueing the scan code too
 	 * delivered every character twice ("22" for one press of 2). */
-	(void) sk;
-	if (key != 0) {
-		ce_screen_wake();
-		if (s_ckey != NULL)
-			xQueueSend(s_ckey, &key, 0);
-	}
+	if (key != 0)
+		ce_input_push_key(key);
 }
 
+void ce_input_push_key(int key)
+{
+	if (key < 0)
+		return;
+	ce_screen_wake();
+	if (s_ckey != NULL)
+		xQueueSend(s_ckey, &key, 0);
+}
+
+/* Returns the next key code, or -1 when the queue is empty.  KEY_CTRL_LEFT is
+ * 0, so 0 cannot double as the empty sentinel (it was silently dropping the
+ * left-arrow key). */
 int ce_input_key(void)
 {
-	int key = 0;
+	int key = -1;
 
-	if (s_ckey != NULL)
-		xQueueReceive(s_ckey, &key, 0);
+	if (s_ckey != NULL && !xQueueReceive(s_ckey, &key, 0))
+		key = -1;
 	return key;
 }
 
@@ -173,8 +148,7 @@ static struct {
 
 static void emit_key(int key)
 {
-	if (key != 0 && s_ckey != NULL)
-		xQueueSend(s_ckey, &key, 0);
+	ce_input_push_key(key);
 }
 
 static void feed_key_byte(int ch)
@@ -341,19 +315,42 @@ uint8_t os_GetCSC(void)
  */
 extern void khicas_set_linear_mode(int linear);
 
+/* Host time sync: Ctrl-_ (0x1f) followed by 8 little-endian bytes of Unix
+ * epoch seconds. Consumed here instead of becoming keypad input. */
+static int s_time_len = -1;
+static uint8_t s_time_buf[8];
+
 static void handle_input_byte(uint8_t ch)
 {
-	/* Any byte from the host counts as user activity and wakes the screen
-	 * from getkey()'s idle backlight blank. */
-	ce_screen_wake();
-	if (ch == 0x1d)
+	if (s_time_len >= 0) {
+		s_time_buf[s_time_len++] = ch;
+		if (s_time_len == 8) {
+			uint64_t epoch = 0;
+
+			for (int i = 7; i >= 0; i--)
+				epoch = (epoch << 8) | s_time_buf[i];
+			ce_time_set_epoch((time_t) epoch);
+			s_time_len = -1;
+		}
+		return;
+	}
+	if (ch == 0x1f) {
+		ce_screen_wake();
+		s_time_len = 0;
+		return;
+	}
+	if (ch == 0x1d) {
+		ce_screen_wake();
 		ce_screen_dump();
-	else if (ch == 0x1c)
+	} else if (ch == 0x1c) {
+		ce_screen_wake();
 		khicas_set_linear_mode(1);
-	else if (ch == 0x1e)
+	} else if (ch == 0x1e) {
+		ce_screen_wake();
 		khicas_set_linear_mode(0);
-	else
+	} else {
 		feed_key_byte(ch);
+	}
 }
 
 static void serial_key_task(void *arg)
@@ -395,6 +392,12 @@ void ce_input_start(void)
 
 	ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 1024, 0, 0, NULL, 0));
 	ESP_ERROR_CHECK(uart_param_config(UART_NUM_0, &cfg));
+	/* UART0 is only a stdout sink on this board; its RX (GPIO44 on S3) can be
+	 * left floating and generate phantom bytes that wake the backlight / feed
+	 * random keys. Hold the line idle-high with the internal pull-up. */
+#ifdef CONFIG_IDF_TARGET_ESP32S3
+	gpio_set_pull_mode(GPIO_NUM_44, GPIO_PULLUP_ONLY);
+#endif
 
 	/* The native USB port: the ROM console writer does not drain the receiver, so
 	 * install the driver for interrupt-driven reads. Output still goes through the
@@ -406,7 +409,7 @@ void ce_input_start(void)
 	if (usb_serial_jtag_driver_install(&usj_cfg) == ESP_OK)
 		usj_ready = 1;
 
-	xTaskCreatePinnedToCore(serial_key_task, "keys", 4096,
+	xTaskCreatePinnedToCore(serial_key_task, "keys", 8192,
 	                        (void *) (intptr_t) usj_ready, 3, NULL, 0);
 	ESP_LOGI(TAG, "keys on UART0%s, Ctrl-] dumps the screen",
 	         usj_ready ? " and native USB" : "");

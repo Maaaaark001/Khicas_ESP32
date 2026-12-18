@@ -4,7 +4,7 @@
 # implements that OS on the board so the shell sources under ti-ce-main/src can be
 # compiled unchanged. See include/ce_port.h for the layout.
 idf_component_register(
-  SRCS "ce_screen.c" "ce_input.c" "ce_fs.c" "ce_misc.c"
+  SRCS "ce_screen.c" "ce_input.c" "ce_fs.c" "ce_misc.c" "ce_time.c"
   INCLUDE_DIRS "include"
   # k_defs.h carries the KEY_* codes the shell's key loop compares against.
   PRIV_INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../../ti-ce-main/src"

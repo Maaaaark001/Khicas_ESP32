@@ -23,6 +23,7 @@ pending for a short time.
 import base64
 import io
 import os
+import struct
 import time
 
 from serial import Serial
@@ -161,14 +162,23 @@ class KhiCasLink:
 
     # ------------------------------------------------------------ protocol --
     def reset(self, wait=3.0):
-        """Pulse RTS to reset the board, then wait for it to settle."""
-        self.ser.rts = True
-        self.ser.dtr = False
-        time.sleep(0.12)
-        self.ser.rts = False
-        time.sleep(0.3)
+        """Hard-reset the board through the USB-Serial-JTAG peripheral.
+
+        The Windows usbser.sys driver only forwards SET_CONTROL_LINE_STATE
+        when RTS changes, and the USB-Serial-JTAG bridge needs the trailing
+        DTR write that esptool uses for its hard-reset sequence.  A bare
+        RTS pulse works only intermittently (observed 1/4 on this board).
+        """
+        self.ser.setDTR(False)
+        self.ser.setRTS(False)
+        self.ser.setDTR(False)
+        time.sleep(0.2)
+        self.ser.setRTS(True)
+        self.ser.setDTR(False)
+        time.sleep(0.2)
         self.drain(0.2)
         time.sleep(wait)
+        self.sync_time()
         return self.drain(0.2)
 
     def read_until(self, markers, timeout=10.0):
@@ -194,6 +204,18 @@ class KhiCasLink:
         self.write(b"\r")
         time.sleep(wait)
         self.drain(0.2)
+
+    def sync_time(self, epoch=None):
+        """Set the calculator wall clock from the host (or an explicit epoch).
+
+        The firmware's ce_input control byte 0x1f consumes the next 8 bytes as
+        a little-endian uint64 Unix timestamp and stores it in NVS. Nothing is
+        echoed and the bytes never enter the key queue.
+        """
+        if epoch is None:
+            epoch = int(time.time())
+        self.write(b"\x1f" + struct.pack("<Q", int(epoch)))
+        time.sleep(0.12)
 
     def set_linear_mode(self, linear=True):
         """Force 1-D linear input (linear=True) or 2-D history (False).

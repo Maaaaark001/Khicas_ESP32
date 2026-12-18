@@ -1,0 +1,22 @@
+menu "CE port (display, input, files)"
+
+    config CE_LCD_SPI_FREQ_MHZ
+        int "ST7789 SPI clock (MHz)"
+        range 10 80
+        default 80
+        help
+            SPI2 clock used for the 320x240 ST7789. 80 MHz halves the
+            full-frame transfer time.  The 2026-12-18 backlight flicker was
+            traced to WiFi current pulses, not to SPI; with WiFi archived the
+            panel runs stably at 80 MHz.
+
+    config CE_LCD_BAND_ROWS
+        int "Rows per SPI DMA band"
+        range 8 60
+        default 16
+        help
+            Number of rows expanded per SPI transaction. Two buffers are kept
+            for DMA overlap; 16 rows uses 2 x 320 x 16 x 2 = 20 KB internal DMA
+            RAM and leaves the rest of internal SRAM for giac's hot objects.
+
+endmenu

@@ -1,6 +1,9 @@
 # Name,    Type, SubType,  Offset,   Size,     Flags
-# 16 MB total: 64 KB bootloader/table area, 4 MB app, rest for user data.
+# 16 MB: 64 KB bootloader/table area, NVS+phy+otadata, dual OTA app slots
+# (kept from the archived WiFi/web build; ota_1 is spare), and ~6.9 MB storage.
 nvs,       data, nvs,      0x9000,   0x6000,
 phy_init,  data, phy,      0xf000,   0x1000,
-factory,   app,  factory,  0x10000,  0x400000,
-storage,   data, spiffs,   0x410000, 0xBE0000,
+otadata,   data, ota,      0x10000,  0x2000,
+ota_0,     app,  ota_0,    0x20000,  0x480000,
+storage,   data, spiffs,   0x4A0000, 0x6E0000,
+ota_1,     app,  ota_1,    0xB80000, 0x480000,

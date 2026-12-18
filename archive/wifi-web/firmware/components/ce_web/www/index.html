@@ -1,0 +1,1078 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12151a">
+<title>KhiCAS CE · Web Calculator</title>
+<style>
+:root{
+  --desk:#101318; --desk-grid:rgba(255,255,255,.035);
+  --case:#232932; --case-hi:#343c47; --case-lo:#151a20; --case-edge:#0a0d11;
+  --lcd-bezel:#080a0d; --lcd:#f6f4e9; --lcd-ink:#0c1422;
+  --blue:#2e6be6; --blue-hi:#5a8df4; --blue-lo:#1947a8;
+  --green:#61dc8b; --yellow:#ffbe55; --red:#ff6f6f; --cyan:#62d8e6;
+  --key-light:#eef1f4; --key-light-2:#d3d9e0; --key-mid:#aeb7c2;
+  --key-dark:#353d48; --key-dark-2:#272e36; --key-dark-3:#1e242b;
+  --text:#eef2f6; --muted:#9aa6b5; --hair:rgba(255,255,255,.12);
+  --panel:#171c23; --panel-2:#1d232c;
+  --font:"Aptos","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{
+  margin:0; min-height:100vh; color:var(--text); font-family:var(--font);
+  background:
+    radial-gradient(900px 500px at 18% -8%, rgba(46,107,230,.18), transparent 65%),
+    radial-gradient(700px 500px at 105% 20%, rgba(97,220,139,.08), transparent 60%),
+    linear-gradient(180deg,#12161c 0%, #0d1015 100%);
+  background-attachment:fixed;
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.55;
+  background-image:linear-gradient(var(--desk-grid) 1px,transparent 1px),linear-gradient(90deg,var(--desk-grid) 1px,transparent 1px);
+  background-size:28px 28px;
+}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.shell{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:20px 20px 44px}
+.topbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:6px 2px 18px}
+.brandline{display:flex;align-items:baseline;gap:10px;min-width:220px}
+.brandline .mark{font-weight:800;letter-spacing:.02em;font-size:20px}
+.brandline .mark span{color:var(--blue-hi)}
+.brandline .sub{font:11px/1.2 var(--mono);color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--hair);border-radius:999px;background:rgba(16,20,26,.7);font:12px/1 var(--mono);color:var(--muted);white-space:nowrap}
+.pill strong{color:var(--text);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 3px rgba(255,255,255,.04)}
+.dot.on{background:var(--green);box-shadow:0 0 12px rgba(97,220,139,.7)}
+.dot.warn{background:var(--yellow)}
+.dot.off{background:var(--red)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:28px;align-items:start}
+/* ---------------- calculator hardware ---------------- */
+.stage{min-width:0}
+.calculator{
+  width:min(100%,600px); margin:0 auto; padding:18px 18px 22px;
+  border-radius:38px 38px 44px 44px;
+  background:
+    linear-gradient(160deg, rgba(255,255,255,.12), transparent 22%),
+    linear-gradient(180deg,var(--case) 0%, #1c222a 55%, #171c22 100%);
+  border:1px solid #49525f;
+  box-shadow:0 1px 0 rgba(255,255,255,.16) inset, 0 -3px 0 rgba(0,0,0,.38) inset,
+    0 34px 70px -22px rgba(0,0,0,.85), 0 8px 22px rgba(0,0,0,.4);
+  position:relative;
+}
+.calculator::before,.calculator::after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8c97a6,#1b2028 65%);box-shadow:0 1px 0 rgba(255,255,255,.15)}
+.calculator::before{left:20px;top:20px}.calculator::after{right:20px;top:20px}
+.device-head{display:flex;align-items:center;gap:10px;padding:6px 10px 12px}
+.device-head .logo{font-weight:800;font-size:17px;letter-spacing:.03em;color:#dfe6ef}
+.device-head .logo b{color:var(--blue-hi);font-weight:800}
+.device-head .edition{font:10px/1 var(--mono);letter-spacing:.18em;color:#8592a3;text-transform:uppercase}
+.power-led{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);margin-left:auto}
+.screen-bezel{
+  position:relative;padding:12px;border-radius:16px;
+  background:linear-gradient(180deg,#05070a,#0c1117);
+  border:1px solid #000; box-shadow:0 2px 0 rgba(255,255,255,.12), inset 0 6px 18px rgba(0,0,0,.9);
+}
+.screen-bezel::after{content:"";position:absolute;inset:12px;border-radius:4px;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.9)}
+#lcd{
+  display:block;width:100%;aspect-ratio:4/3;height:auto;background:#f6f4e9;
+  image-rendering:pixelated;image-rendering:crisp-edges;border-radius:3px;
+  border:1px solid #000; box-shadow:inset 0 0 12px rgba(0,0,0,.18);
+}
+.screen-meta{display:flex;justify-content:space-between;gap:8px;padding:7px 4px 0;font:10px/1 var(--mono);color:#687687;letter-spacing:.06em}
+.softkeys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:10px 4px 12px}
+.softkey{
+  border:1px solid #10151b;border-radius:8px;padding:8px 4px 7px;color:#dce4ee;
+  background:linear-gradient(180deg,#3f4956,#2c343f);
+  box-shadow:0 3px 0 #11161c, inset 0 1px 0 rgba(255,255,255,.18);
+  font:600 12px/1 var(--font);display:flex;flex-direction:column;align-items:center;gap:4px;
+  transition:transform .05s, box-shadow .05s;
+}
+.softkey small{font:9px/1 var(--mono);color:#93a1b3;letter-spacing:.08em}
+.softkey:active,.softkey.is-down{transform:translateY(2px);box-shadow:0 1px 0 #11161c, inset 0 1px 0 rgba(255,255,255,.12)}
+.kpad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;position:relative;padding:2px 2px 0}
+.key{
+  position:relative;min-height:46px;border-radius:9px;border:1px solid #0d1116;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  padding:14px 2px 4px;user-select:none;touch-action:manipulation;
+  line-height:1.05;text-align:center;
+  transition:transform .05s, box-shadow .05s, filter .12s;
+}
+.key:active,.key.is-down{transform:translateY(2px)}
+.key .prim{font-weight:700;font-size:clamp(12px,2.2vw,15px)}
+.key .k2,.key .ka{position:absolute;top:3px;font:8px/1 var(--mono);font-weight:600;letter-spacing:.02em;opacity:.85;pointer-events:none}
+.key .k2{left:5px;color:#8fc0ff}
+.key .ka{right:5px;color:#8ee7ac}
+.key.light{background:linear-gradient(180deg,var(--key-light),var(--key-light-2));color:#121a25;box-shadow:0 3px 0 #8a949f, inset 0 1px 0 #fff}
+.key.light .k2{color:#2158b8}.key.light .ka{color:#1f7a46}
+.key.light:active,.key.light.is-down{box-shadow:0 1px 0 #8a949f, inset 0 1px 0 #fff}
+.key.mid{background:linear-gradient(180deg,#c2cad4,#aeb7c2);color:#101720;box-shadow:0 3px 0 #6f7883, inset 0 1px 0 #f4f7fa}
+.key.mid:active,.key.mid.is-down{box-shadow:0 1px 0 #6f7883}
+.key.dark{background:linear-gradient(180deg,var(--key-dark),var(--key-dark-2));color:#e6edf6;box-shadow:0 3px 0 #11161c, inset 0 1px 0 rgba(255,255,255,.14)}
+.key.dark:active,.key.dark.is-down{box-shadow:0 1px 0 #11161c}
+.key.blue{background:linear-gradient(180deg,var(--blue-hi),var(--blue));color:#f4f8ff;box-shadow:0 3px 0 var(--blue-lo), inset 0 1px 0 rgba(255,255,255,.35)}
+.key.blue:active,.key.blue.is-down{box-shadow:0 1px 0 var(--blue-lo)}
+.key.teal{background:linear-gradient(180deg,#2d9bb0,#1c7185);color:#f3fbff;box-shadow:0 3px 0 #0d4756, inset 0 1px 0 rgba(255,255,255,.3)}
+.key.teal:active,.key.teal.is-down{box-shadow:0 1px 0 #0d4756}
+.key.coral{background:linear-gradient(180deg,#e26868,#b94444);color:#fff6f6;box-shadow:0 3px 0 #6f2020, inset 0 1px 0 rgba(255,255,255,.26)}
+.key.coral:active,.key.coral.is-down{box-shadow:0 1px 0 #6f2020}
+.key.armed{filter:brightness(1.2);box-shadow:0 0 0 2px var(--green), 0 3px 0 #11161c}
+/* nav pad overlays rows 2-3, columns 4-5 */
+.navpad{
+  grid-column:4 / span 2; grid-row:2 / span 2; position:relative; border-radius:16px;
+  background:radial-gradient(circle at 50% 35%,#3a434f,#1b2129 72%);
+  border:1px solid #0c1015; box-shadow:0 3px 0 #0d1116, inset 0 1px 0 rgba(255,255,255,.14);
+  min-height:0;
+}
+.navbtn{
+  position:absolute;border:1px solid #0d1116;border-radius:10px;width:34%;height:34%;
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
+  background:linear-gradient(180deg,#4a5563,#303844);color:#eaf0f8;
+  box-shadow:0 2px 0 #0c1015, inset 0 1px 0 rgba(255,255,255,.15);touch-action:manipulation;
+}
+.navbtn:active,.navbtn.is-down{transform:translateY(1px);box-shadow:0 0 0 #0c1015}
+.navbtn.up{left:33%;top:4%}.navbtn.down{left:33%;bottom:4%}
+.navbtn.left{left:4%;top:33%}.navbtn.right{right:4%;top:33%}
+.navhub{position:absolute;left:50%;top:50%;width:20%;height:20%;transform:translate(-50%,-50%);border-radius:50%;background:#1c222a;box-shadow:inset 0 1px 0 rgba(255,255,255,.1), 0 1px 0 #0d1116}
+.caption{margin:14px auto 0;max-width:600px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6}
+.caption kbd{border:1px solid var(--hair);border-bottom-width:2px;border-radius:4px;padding:1px 5px;font:11px var(--mono);color:var(--text);background:rgba(255,255,255,.04)}
+/* ---------------- side workbench ---------------- */
+.side{min-width:0;background:linear-gradient(180deg,rgba(24,29,37,.94),rgba(19,24,31,.96));border:1px solid var(--hair);border-radius:16px;box-shadow:0 22px 50px -28px rgba(0,0,0,.8);overflow:hidden}
+.tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--hair);background:rgba(11,14,18,.35);flex-wrap:wrap}
+.tab{appearance:none;border:0;background:transparent;color:var(--muted);padding:10px 12px 11px;font-size:13px;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab:hover{color:var(--text)}
+.tab[aria-selected="true"]{color:var(--text);border-color:var(--green)}
+.panel{padding:16px;display:none}
+.panel.active{display:block}
+.panel h2{margin:0 0 4px;font-size:15px;font-weight:700;letter-spacing:.01em}
+.panel .hint{margin:0 0 14px;color:var(--muted);font-size:12px;line-height:1.55}
+.statusgrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--hair);border:1px solid var(--hair);border-radius:10px;overflow:hidden;margin-bottom:14px}
+.stat{background:var(--panel);padding:9px 10px;min-width:0}
+.stat span{display:block;font:10px/1.3 var(--mono);letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+.stat b{display:block;font:600 13px/1.35 var(--mono);overflow-wrap:anywhere}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.btn{
+  appearance:none;border:1px solid var(--hair);border-radius:8px;background:var(--panel-2);color:var(--text);
+  padding:8px 11px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn:hover{border-color:rgba(255,255,255,.28);background:#232b36}
+.btn.primary{background:linear-gradient(180deg,var(--blue-hi),var(--blue));border-color:var(--blue-lo);color:#fff}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.danger{color:#ffdada;border-color:rgba(255,111,111,.4);background:rgba(255,111,111,.1)}
+.btn.small{padding:5px 8px;font-size:11px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.field{margin:0 0 11px}
+.field label{display:block;font-size:11px;color:var(--muted);margin:0 0 5px;font-weight:600}
+.field input[type=text],.field input[type=password],.field input[type=number],.field input[type=datetime-local],.field select{
+  width:100%;border:1px solid var(--hair);border-radius:8px;background:#0f141a;padding:8px 10px;font-size:13px;color:var(--text)
+}
+.field input:focus,.field select:focus{outline:2px solid var(--green);outline-offset:1px;border-color:transparent}
+.field .sub{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.45}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;border:1px solid var(--hair);border-radius:8px;overflow:hidden;background:#0f141a}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);padding:8px 6px;font-size:12px;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--blue);color:#fff}
+input[type=range]{width:100%;accent-color:var(--green)}
+label.check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text);margin:8px 0}
+.bar{height:8px;border-radius:999px;background:#0c1117;border:1px solid var(--hair);overflow:hidden;margin:6px 0 2px}
+.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--green));transition:width .2s ease}
+.bar.danger>i{background:linear-gradient(90deg,var(--yellow),var(--red))}
+.filelist{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--hair);border-radius:10px;overflow:hidden;max-height:260px;overflow:auto}
+.filelist li{display:flex;align-items:center;gap:8px;padding:9px 10px;border-bottom:1px solid var(--hair);font-size:12px}
+.filelist li:last-child{border-bottom:0}
+.filelist .fname{font:12px var(--mono);overflow-wrap:anywhere;flex:1;min-width:0}
+.filelist .fsize{font:11px var(--mono);color:var(--muted);white-space:nowrap}
+.empty{padding:16px 10px;color:var(--muted);font-size:12px;text-align:center}
+.notice{border:1px solid rgba(255,190,85,.35);background:rgba(255,190,85,.08);color:#ffe3b6;border-radius:8px;padding:9px 10px;font-size:12px;line-height:1.5;margin:10px 0}
+.notice.good{border-color:rgba(97,220,139,.35);background:rgba(97,220,139,.08);color:#d7ffe4}
+.notice.bad{border-color:rgba(255,111,111,.4);background:rgba(255,111,111,.09);color:#ffdada}
+.progress-label{display:flex;justify-content:space-between;font:11px var(--mono);color:var(--muted);margin-top:6px}
+.armbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px 2px;font:11px var(--mono);color:var(--muted)}
+.armbar b{color:var(--green);font-weight:600}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (max-width:1020px){
+  .layout{grid-template-columns:1fr;gap:20px}
+  .side{max-width:600px;margin:0 auto;width:100%}
+  .topbar{padding-bottom:12px}
+}
+@media (max-width:520px){
+  .shell{padding:12px 10px 30px}
+  .calculator{padding:12px 10px 16px;border-radius:26px 26px 32px 32px}
+  .device-head{padding:2px 6px 10px}
+  .screen-bezel{padding:7px}
+  .screen-bezel::after{inset:7px}
+  .softkeys{gap:4px;padding:7px 0 9px}
+  .softkey{padding:7px 2px 6px;border-radius:6px}
+  .kpad{gap:5px}
+  .key{min-height:40px;border-radius:7px;padding-top:12px}
+  .key .prim{font-size:11px}
+  .key .k2,.key .ka{font-size:6px;top:2px}
+  .navbtn{font-size:11px}
+  .two{grid-template-columns:1fr}
+  .statusgrid{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brandline">
+      <div class="mark">KhiCAS <span>CE</span></div>
+      <div class="sub">Web Calculator · ESP32-S3</div>
+    </div>
+    <div class="pills" aria-live="polite">
+      <span class="pill"><i id="connDot" class="dot"></i><span id="connText">连接中</span></span>
+      <span class="pill">延迟 <strong id="latencyText">--</strong></span>
+      <span class="pill">WiFi <strong id="wifiText">--</strong></span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="虚拟计算器">
+      <div class="calculator">
+        <div class="device-head">
+          <div class="logo">KhiCAS <b>CE</b></div>
+          <div class="edition">CAS · WiFi</div>
+          <span class="power-led" title="设备在线"></span>
+        </div>
+        <div class="screen-bezel">
+          <canvas id="lcd" width="320" height="240" role="img" aria-label="计算器屏幕实时画面"></canvas>
+        </div>
+        <div class="screen-meta">
+          <span id="frameMeta">等待画面…</span>
+          <span>320 × 240 · 128 colors</span>
+        </div>
+        <div class="softkeys" id="softkeys" aria-label="屏幕下方软键 F1 到 F5"></div>
+        <div class="kpad" id="kpad" aria-label="TI-84 Plus CE 按键"></div>
+        <div class="armbar"><span>修饰键：<b id="modText">无</b></span><span>点击 2nd / alpha 后按下一键</span></div>
+      </div>
+      <p class="caption">支持触屏点按、长按连发（方向/数字/删除）、电脑键盘。按 <kbd>2nd</kbd> 或 <kbd>alpha</kbd> 后再按目标键使用第二/第三功能。<kbd>F1</kbd>–<kbd>F5</kbd> 对应屏幕软键，<kbd>Esc</kbd> 清除，<kbd>Backspace</kbd> 删除。</p>
+    </section>
+
+    <aside class="side" aria-label="设备控制面板">
+      <nav class="tabs" role="tablist" aria-label="控制面板">
+        <button class="tab" role="tab" id="tab-connection" aria-controls="panel-connection" aria-selected="true">连接</button>
+        <button class="tab" role="tab" id="tab-files" aria-controls="panel-files" aria-selected="false">文件</button>
+        <button class="tab" role="tab" id="tab-firmware" aria-controls="panel-firmware" aria-selected="false">固件</button>
+        <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false">设置</button>
+      </nav>
+
+      <section class="panel active" id="panel-connection" role="tabpanel" aria-labelledby="tab-connection">
+        <h2>连接状态</h2>
+        <p class="hint">画面通过 WebSocket 增量推送 16 行脏带，首帧完整同步；按键直接进入设备键队列，与串口/物理按键共存。</p>
+        <div class="statusgrid">
+          <div class="stat"><span>模式 / SSID</span><b id="sMode">--</b></div>
+          <div class="stat"><span>地址</span><b id="sIp">--</b></div>
+          <div class="stat"><span>WiFi / 信号</span><b id="sWifi">--</b></div>
+          <div class="stat"><span>客户端</span><b id="sClients">--</b></div>
+          <div class="stat"><span>设备时间</span><b id="sTime">--</b></div>
+          <div class="stat"><span>存储剩余</span><b id="sStorage">--</b></div>
+          <div class="stat"><span>主题</span><b id="sDisplay">--</b></div>
+          <div class="stat"><span>内存 (内部/PSRAM)</span><b id="sHeap">--</b></div>
+        </div>
+        <div class="btnrow">
+          <button class="btn primary" id="btnHome" type="button">返回启动器</button>
+          <button class="btn" id="btnFull" type="button">请求完整画面</button>
+          <button class="btn" id="btnSyncTime" type="button">同步浏览器时间</button>
+        </div>
+        <div class="notice" id="connNotice">正在连接设备…</div>
+        <div class="field">
+          <label for="exprQuick">直接输入表达式（串行发送到当前光标）</label>
+          <div style="display:flex;gap:8px">
+            <input id="exprQuick" type="text" autocomplete="off" placeholder="例如 integrate(sin(x),x,0,pi)" aria-label="快速输入表达式">
+            <button class="btn" id="btnSendExpr" type="button">发送</button>
+          </div>
+          <div class="sub">按 Enter 发送并回车；适合粘贴较长表达式。</div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-files" role="tabpanel" aria-labelledby="tab-files">
+        <h2>文件与 AppVar</h2>
+        <p class="hint">上传脚本（.py）、AppVar（.8xv）或其他数据到设备 <code>/storage</code>。KhiCAS 的文件浏览器与 PRGM 脚本编辑器可直接读取。</p>
+        <div class="field">
+          <label>存储空间</label>
+          <div class="bar"><i id="storageBar"></i></div>
+          <div class="progress-label"><span id="storageLabel">--</span><span>上传不超过 4 MB</span></div>
+        </div>
+        <div class="field">
+          <label for="fileInput">选择文件上传</label>
+          <input id="fileInput" type="file" multiple>
+          <div class="sub">AppVar 名称建议不超过 8 个字符；文件名仅允许字母、数字、点、下划线、连字符。</div>
+        </div>
+        <div class="bar"><i id="fileProgressBar"></i></div>
+        <div class="progress-label"><span id="fileStatus">未选择文件</span><span id="filePercent">0%</span></div>
+        <div class="btnrow"><button class="btn" id="btnFilesRefresh" type="button">刷新列表</button></div>
+        <ul class="filelist" id="fileList"><li class="empty">加载中…</li></ul>
+      </section>
+
+      <section class="panel" id="panel-firmware" role="tabpanel" aria-labelledby="tab-firmware">
+        <h2>固件 OTA</h2>
+        <p class="hint">上传 ESP-IDF 应用镜像 <code>calc.bin</code>，写入备用 OTA 分区并切换启动分区，完成后设备自动重启。双分区布局保证升级失败仍可从原分区启动。</p>
+        <div class="notice">请确认文件是 <code>firmware/build/calc.bin</code>（不是 merge-bin 的整片镜像）。升级期间保持供电，不要断开页面。</div>
+        <div class="field">
+          <label for="fwInput">选择固件镜像</label>
+          <input id="fwInput" type="file" accept=".bin,application/octet-stream">
+          <div class="sub">当前固件版本：<b id="fwVersion">--</b>；最大 4 MB（OTA 分区大小）。</div>
+        </div>
+        <div class="btnrow"><button class="btn primary" id="btnOta" type="button">上传并升级</button></div>
+        <div class="bar danger"><i id="otaBar"></i></div>
+        <div class="progress-label"><span id="otaStatus">等待选择固件</span><span id="otaPercent">0%</span></div>
+      </section>
+
+      <section class="panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
+        <h2>设置</h2>
+        <p class="hint">设置保存在设备 NVS，重启后保留。更改 WiFi 后连接可能短暂中断，浏览器会自动重连。</p>
+        <h3 style="font-size:13px;margin:14px 0 8px">网络</h3>
+        <div class="field">
+          <label>WiFi 模式</label>
+          <div class="seg" id="wifiModeSeg" role="group" aria-label="WiFi 模式">
+            <button type="button" data-mode="ap" aria-pressed="true">默认热点 SoftAP</button>
+            <button type="button" data-mode="sta" aria-pressed="false">连接路由器 STA</button>
+          </div>
+        </div>
+        <div class="two">
+          <div class="field"><label for="apSsid">热点名称</label><input id="apSsid" type="text" maxlength="32" autocomplete="off"></div>
+          <div class="field"><label for="apPass">热点密码（留空 = 无密码）</label><input id="apPass" type="text" maxlength="64" autocomplete="off" placeholder="留空 = 无密码开放热点"></div>
+        </div>
+        <div class="two">
+          <div class="field"><label for="staSsid">路由器 SSID</label><input id="staSsid" type="text" maxlength="32" autocomplete="off"></div>
+          <div class="field"><label for="staPass">路由器密码</label><input id="staPass" type="password" maxlength="64" autocomplete="new-password" placeholder="留空表示保持现有密码"></div>
+        </div>
+        <div class="btnrow"><button class="btn primary" id="btnWifiApply" type="button">应用网络设置</button></div>
+        <div class="notice" id="wifiNotice">默认热点 Calc-AP（无密码开放），浏览器访问 http://192.168.4.1。</div>
+
+        <h3 style="font-size:13px;margin:18px 0 8px">外观与电源</h3>
+        <div class="field">
+          <label for="themeSel">主题</label>
+          <select id="themeSel">
+            <option value="0">TI-84 CE 风格</option>
+            <option value="1">深色主题</option>
+            <option value="2">高对比度</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sleepSel">自动息屏</label>
+          <select id="sleepSel">
+            <option value="0">关闭</option><option value="30">30 秒</option><option value="60">1 分钟</option>
+            <option value="120">2 分钟</option><option value="300">5 分钟</option>
+          </select>
+        </div>
+        <label class="check"><input id="overlayChk" type="checkbox" checked> 在 KhiCAS 顶部显示全局状态栏</label>
+        <div class="btnrow"><button class="btn primary" id="btnDisplayApply" type="button">应用外观设置</button></div>
+
+        <h3 style="font-size:13px;margin:18px 0 8px">时间</h3>
+        <div class="field">
+          <label for="timeInput">设置设备时间</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input id="timeInput" type="datetime-local" step="1" style="flex:1;min-width:180px">
+            <button class="btn" id="btnTimeApply" type="button">写入设备</button>
+            <button class="btn" id="btnTimeNow" type="button">使用浏览器时间</button>
+          </div>
+          <div class="sub">设备会优先通过 NTP（STA 联网时）、浏览器或串口对时；当前状态：<span id="timeState">--</span>。</div>
+        </div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- key codes (from ti-ce-main/src/k_defs.h) ---------- */
+var KC = {
+  UP:1, DOWN:2, LEFT:0, RIGHT:3, EXIT:5, OK:4,
+  EXE:30201, DEL:30025, AC:30070, INS:30033, QUIT:30029,
+  F1:30009, F2:30010, F3:30011, F4:30012, F5:30013, F6:30014,
+  F7:30915, F8:30916, F9:30917, F10:30918, F11:30919, F12:30920,
+  F13:30921, F14:30922, F15:30923,
+  SETUP:30037, MENU:30003, VARS:30030, OPTN:30008, CATALOG:30100,
+  UNDO:30045, STATS:30999, SOLVE:31108, APPS:31104, SYMB:31105,
+  PRGM:30028, STO:14, ANS:192, MATRIX:32576, LIST:32577,
+  SHIFT:30006, ALPHA:30007, XTT:30001,
+  PI:208, FRAC:187, SQ:139, POW:168, LOG:149, LN:133,
+  SIN:129, COS:130, TAN:131, THETA:206, SPACE:32, CR:13,
+  PAGEUP:30052, PAGEDOWN:30053
+};
+function k(c){ return {kind:"key", code:c}; }
+function t(s){ return {kind:"text", text:s}; }
+
+/* Full 50-key TI-84 Plus CE layout: 10 rows x 5 columns, nav pad spans rows 2-3 cols 4-5. */
+var KEYS = [
+  /* row 1 */
+  {id:"y=", col:1, row:1, cls:"mid", label:"y=", sec:k(KC.F6), alph:k(KC.F11), secLabel:"stat plot", alphaLabel:"f1"},
+  {id:"window", col:2, row:1, cls:"mid", label:"window", sec:k(KC.F7), alph:k(KC.F12), secLabel:"tblset", alphaLabel:"f2"},
+  {id:"zoom", col:3, row:1, cls:"mid", label:"zoom", sec:k(KC.F8), alph:k(KC.F13), secLabel:"format", alphaLabel:"f3"},
+  {id:"trace", col:4, row:1, cls:"mid", label:"trace", sec:k(KC.F9), alph:k(KC.F14), secLabel:"calc", alphaLabel:"f4"},
+  {id:"graph", col:5, row:1, cls:"mid", label:"graph", sec:k(KC.F10), alph:k(KC.F15), secLabel:"table", alphaLabel:"f5"},
+  /* row 2 */
+  {id:"2nd", col:1, row:2, cls:"blue", label:"2nd", modifier:"2nd"},
+  {id:"mode", col:2, row:2, cls:"dark", label:"mode", sec:k(KC.QUIT), secLabel:"quit"},
+  {id:"del", col:3, row:2, cls:"dark", label:"del", sec:k(KC.INS), secLabel:"ins", repeat:true},
+  /* row 3 */
+  {id:"alpha", col:1, row:3, cls:"teal", label:"alpha", modifier:"alpha"},
+  {id:"xton", col:2, row:3, cls:"dark", label:"X,T,θ,n", prim:t("x")},
+  {id:"stat", col:3, row:3, cls:"dark", label:"stat", sec:k(KC.LIST), secLabel:"list", prim:k(KC.STATS)},
+  /* row 4 */
+  {id:"math", col:1, row:4, cls:"dark", label:"math", sec:k(KC.SYMB), alph:t("A"), prim:k(KC.SYMB), secLabel:"test", alphaLabel:"A"},
+  {id:"apps", col:2, row:4, cls:"dark", label:"apps", sec:k(KC.MATRIX), alph:t("B"), prim:k(KC.MATRIX), secLabel:"angle", alphaLabel:"B"},
+  {id:"prgm", col:3, row:4, cls:"dark", label:"prgm", sec:k(KC.F15), alph:t("C"), prim:k(KC.PRGM), secLabel:"draw", alphaLabel:"C"},
+  {id:"vars", col:4, row:4, cls:"dark", label:"vars", sec:k(KC.STATS), prim:k(KC.VARS), secLabel:"distr"},
+  {id:"clear", col:5, row:4, cls:"dark", label:"clear", sec:k(KC.AC), prim:k(KC.EXIT), secLabel:"AC"},
+  /* row 5 */
+  {id:"inv", col:1, row:5, cls:"dark", label:"x⁻¹", sec:k(KC.MATRIX), alph:t("D"), prim:t("^-1"), secLabel:"matrix", alphaLabel:"D"},
+  {id:"sin", col:2, row:5, cls:"dark", label:"sin", sec:t("asin("), alph:t("E"), prim:t("sin("), secLabel:"sin⁻¹", alphaLabel:"E"},
+  {id:"cos", col:3, row:5, cls:"dark", label:"cos", sec:t("acos("), alph:t("F"), prim:t("cos("), secLabel:"cos⁻¹", alphaLabel:"F"},
+  {id:"tan", col:4, row:5, cls:"dark", label:"tan", sec:t("atan("), alph:t("G"), prim:t("tan("), secLabel:"tan⁻¹", alphaLabel:"G"},
+  {id:"pow", col:5, row:5, cls:"dark", label:"^", sec:t("pi"), alph:t("H"), prim:t("^"), secLabel:"π", alphaLabel:"H"},
+  /* row 6 */
+  {id:"sq", col:1, row:6, cls:"dark", label:"x²", sec:t("sqrt("), alph:t("I"), prim:t("^2"), secLabel:"√", alphaLabel:"I"},
+  {id:"comma", col:2, row:6, cls:"dark", label:",", sec:t("E"), alph:t("J"), prim:t(","), secLabel:"EE", alphaLabel:"J"},
+  {id:"lpar", col:3, row:6, cls:"dark", label:"(", sec:t("{"), alph:t("K"), prim:t("("), secLabel:"{", alphaLabel:"K"},
+  {id:"rpar", col:4, row:6, cls:"dark", label:")", sec:t("}"), alph:t("L"), prim:t(")"), secLabel:"}", alphaLabel:"L"},
+  {id:"div", col:5, row:6, cls:"light", label:"÷", sec:t("e"), alph:t("M"), prim:t("/"), secLabel:"e", alphaLabel:"M"},
+  /* row 7 */
+  {id:"log", col:1, row:7, cls:"dark", label:"log", sec:t("10^("), alph:t("N"), prim:t("log10("), secLabel:"10ˣ", alphaLabel:"N"},
+  {id:"num7", col:2, row:7, cls:"light", label:"7", sec:t("Y7"), alph:t("O"), prim:t("7"), secLabel:"Y7", alphaLabel:"O", repeat:true},
+  {id:"num8", col:3, row:7, cls:"light", label:"8", sec:t("Y8"), alph:t("P"), prim:t("8"), secLabel:"Y8", alphaLabel:"P", repeat:true},
+  {id:"num9", col:4, row:7, cls:"light", label:"9", sec:t("Y9"), alph:t("Q"), prim:t("9"), secLabel:"Y9", alphaLabel:"Q", repeat:true},
+  {id:"mul", col:5, row:7, cls:"light", label:"×", sec:t("["), alph:t("R"), prim:t("*"), secLabel:"[", alphaLabel:"R"},
+  /* row 8 */
+  {id:"ln", col:1, row:8, cls:"dark", label:"ln", sec:t("exp("), alph:t("S"), prim:t("log("), secLabel:"eˣ", alphaLabel:"S"},
+  {id:"num4", col:2, row:8, cls:"light", label:"4", sec:t("Y4"), alph:t("T"), prim:t("4"), secLabel:"Y4", alphaLabel:"T", repeat:true},
+  {id:"num5", col:3, row:8, cls:"light", label:"5", sec:t("Y5"), alph:t("U"), prim:t("5"), secLabel:"Y5", alphaLabel:"U", repeat:true},
+  {id:"num6", col:4, row:8, cls:"light", label:"6", sec:t("Y6"), alph:t("V"), prim:t("6"), secLabel:"Y6", alphaLabel:"V", repeat:true},
+  {id:"sub", col:5, row:8, cls:"light", label:"−", sec:t("]"), alph:t("W"), prim:t("-"), secLabel:"]", alphaLabel:"W"},
+  /* row 9 */
+  {id:"sto", col:1, row:9, cls:"dark", label:"sto→", sec:k(KC.ANS), alph:t("X"), prim:k(KC.STO), secLabel:"rcl", alphaLabel:"X"},
+  {id:"num1", col:2, row:9, cls:"light", label:"1", sec:t("Y1"), alph:t("Y"), prim:t("1"), secLabel:"Y1", alphaLabel:"Y", repeat:true},
+  {id:"num2", col:3, row:9, cls:"light", label:"2", sec:t("Y2"), alph:t("Z"), prim:t("2"), secLabel:"Y2", alphaLabel:"Z", repeat:true},
+  {id:"num3", col:4, row:9, cls:"light", label:"3", sec:t("Y3"), alph:t("theta"), prim:t("3"), secLabel:"Y3", alphaLabel:"θ", repeat:true},
+  {id:"add", col:5, row:9, cls:"light", label:"+", sec:k(KC.VARS), alph:t('"'), prim:t("+"), secLabel:"mem", alphaLabel:'"'},
+  /* row 10 */
+  {id:"on", col:1, row:10, cls:"coral", label:"on", prim:null, sec:null},
+  {id:"num0", col:2, row:10, cls:"light", label:"0", sec:k(KC.CATALOG), alph:t("_"), prim:t("0"), secLabel:"catalog", alphaLabel:"_", repeat:true},
+  {id:"dot", col:3, row:10, cls:"light", label:".", sec:t("i"), alph:t(":"), prim:t("."), secLabel:"i", alphaLabel:":", repeat:true},
+  {id:"neg", col:4, row:10, cls:"light", label:"(-)", sec:k(KC.ANS), alph:t("?"), prim:t("-"), secLabel:"ans", alphaLabel:"?"},
+  {id:"enter", col:5, row:10, cls:"blue", label:"enter", sec:k(KC.EXE), alph:k(KC.SOLVE), prim:k(KC.EXE), secLabel:"entry", alphaLabel:"solve"}
+];
+var KEY_BY_ID = {};
+KEYS.forEach(function(x){ KEY_BY_ID[x.id] = x; });
+
+var SOFT = [
+  {id:"sf1", label:"F1", prim:k(KC.F1), sec:k(KC.F6), alph:k(KC.F11)},
+  {id:"sf2", label:"F2", prim:k(KC.F2), sec:k(KC.F7), alph:k(KC.F12)},
+  {id:"sf3", label:"F3", prim:k(KC.F3), sec:k(KC.F8), alph:k(KC.F13)},
+  {id:"sf4", label:"F4", prim:k(KC.F4), sec:k(KC.F9), alph:k(KC.F14)},
+  {id:"sf5", label:"F5", prim:k(KC.F5), sec:k(KC.F10), alph:k(KC.F15)}
+];
+
+/* ---------- DOM / rendering ---------- */
+var kpad = document.getElementById("kpad");
+var softwrap = document.getElementById("softkeys");
+var mod = null; /* null | "2nd" | "alpha" */
+var modText = document.getElementById("modText");
+
+function makeKeyEl(def, isSoft){
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = (isSoft ? "softkey" : "key " + (def.cls || "dark"));
+  if (!isSoft) {
+    b.style.gridColumn = String(def.col);
+    b.style.gridRow = String(def.row);
+  }
+  b.dataset.key = def.id;
+  b.setAttribute("aria-label", def.label + (def.modifier ? "" : " 键"));
+  if (isSoft) {
+    b.innerHTML = "<span>" + def.label + "</span><small>soft</small>";
+  } else {
+    var html = "<span class=\"prim\">" + def.label + "</span>";
+    if (def.secLabel) html += "<span class=\"k2\">" + def.secLabel + "</span>";
+    if (def.alphaLabel) html += "<span class=\"ka\">" + def.alphaLabel + "</span>";
+    b.innerHTML = html;
+  }
+  return b;
+}
+
+KEYS.forEach(function(def){ kpad.appendChild(makeKeyEl(def, false)); });
+/* nav pad */
+var nav = document.createElement("div");
+nav.className = "navpad";
+nav.setAttribute("role", "group");
+nav.setAttribute("aria-label", "方向键");
+var navDefs = [["up","▲",KC.UP],["down","▼",KC.DOWN],["left","◀",KC.LEFT],["right","▶",KC.RIGHT]];
+navDefs.forEach(function(n){
+  var nb = document.createElement("button");
+  nb.type="button"; nb.className="navbtn "+n[0]; nb.dataset.key="nav-"+n[0];
+  nb.textContent=n[1]; nb.setAttribute("aria-label","方向键 "+n[0]);
+  var navSkipClick = false;
+  nb.addEventListener("pointerdown", function(ev){ if(ev.pointerType==="mouse" && ev.button!==0) return; ev.preventDefault(); navSkipClick = true; sendAction(k(n[2])); nb.classList.add("is-down"); startRepeat("nav-"+n[0], function(){ sendAction(k(n[2])); }); });
+  nb.addEventListener("pointerup", function(){ stopRepeat(); setTimeout(function(){ navSkipClick = false; }, 80); }); nb.addEventListener("pointercancel", function(){ stopRepeat(); navSkipClick = false; }); nb.addEventListener("pointerleave", stopRepeat);
+  nb.addEventListener("click", function(ev){ if (navSkipClick) { navSkipClick = false; return; } sendAction(k(n[2])); });
+  nav.appendChild(nb);
+});
+var hub = document.createElement("span"); hub.className="navhub"; nav.appendChild(hub);
+kpad.appendChild(nav);
+
+SOFT.forEach(function(def, i){
+  var b = makeKeyEl(def, true);
+  softwrap.appendChild(b);
+});
+softwrap.querySelectorAll(".softkey").forEach(function(btn, idx){
+  bindButton(btn, SOFT[idx].id);
+});
+
+function setMod(m){
+  mod = (mod === m) ? null : m;
+  modText.textContent = mod === "2nd" ? "2nd（下一键生效）" : mod === "alpha" ? "alpha（下一键生效）" : "无";
+  document.querySelectorAll("[data-key='2nd'],[data-key='alpha']").forEach(function(el){
+    var armed = (el.dataset.key === mod);
+    el.classList.toggle("armed", armed);
+    el.setAttribute("aria-pressed", armed ? "true" : "false");
+  });
+}
+
+function clearMod(){
+  if (mod) setMod(mod);
+}
+
+function resolveAndSend(id){
+  var def = KEY_BY_ID[id];
+  if (!def) {
+    for (var i=0;i<SOFT.length;i++) if (SOFT[i].id===id) { def = SOFT[i]; break; }
+  }
+  if (!def) return;
+  if (def.modifier) { setMod(def.modifier); return; }
+  var act = def.prim;
+  if (mod === "2nd" && def.sec) act = def.sec;
+  else if (mod === "alpha" && def.alph) act = def.alph;
+  clearMod();
+  if (act) sendAction(act);
+  else flashNoop(id);
+}
+
+function flashNoop(id){
+  var el = document.querySelector("[data-key='" + id + "']");
+  if (!el) return;
+  el.style.filter = "brightness(1.4)";
+  setTimeout(function(){ el.style.filter = ""; }, 140);
+}
+
+var repeatTimer = null, repeatDelay = null;
+function startRepeat(id, fn, repeatable){
+  stopRepeat();
+  if (!repeatable) return;
+  repeatDelay = setTimeout(function(){
+    repeatTimer = setInterval(fn, 95);
+  }, 420);
+}
+function stopRepeat(){
+  if (repeatDelay) { clearTimeout(repeatDelay); repeatDelay = null; }
+  if (repeatTimer) { clearInterval(repeatTimer); repeatTimer = null; }
+  document.querySelectorAll(".is-down").forEach(function(el){ el.classList.remove("is-down"); });
+}
+
+function bindButton(btn, id){
+  var def = KEY_BY_ID[id];
+  if (!def) { for (var i=0;i<SOFT.length;i++) if (SOFT[i].id===id) def = SOFT[i]; }
+  var skipClick = false;
+  btn.addEventListener("pointerdown", function(ev){
+    if (ev.pointerType === "mouse" && ev.button !== 0) return;
+    ev.preventDefault();
+    btn.classList.add("is-down");
+    skipClick = true;
+    resolveAndSend(id);
+    if (def && def.repeat) startRepeat(id, function(){ resolveAndSend(id); }, true);
+  });
+  btn.addEventListener("pointerup", function(){ btn.classList.remove("is-down"); stopRepeat(); setTimeout(function(){ skipClick = false; }, 80); });
+  btn.addEventListener("pointercancel", function(){ btn.classList.remove("is-down"); stopRepeat(); skipClick = false; });
+  btn.addEventListener("pointerleave", function(){ btn.classList.remove("is-down"); stopRepeat(); });
+  btn.addEventListener("click", function(e){
+    if (skipClick) { skipClick = false; return; }
+    resolveAndSend(id);
+  });
+}
+
+document.querySelectorAll(".key").forEach(function(btn){ bindButton(btn, btn.dataset.key); });
+
+/* ---------- WebSocket ---------- */
+var ws = null, wsRetry = 0, reconnectTimer = null, pingTimer = null, pingId = 0;
+var pendingPings = {};
+var latencyEl = document.getElementById("latencyText");
+var connDot = document.getElementById("connDot");
+var connText = document.getElementById("connText");
+var connNotice = document.getElementById("connNotice");
+var frameMeta = document.getElementById("frameMeta");
+var frameCount = 0;
+
+function setConnection(state, text){
+  connDot.className = "dot " + (state === "on" ? "on" : state === "warn" ? "warn" : "off");
+  connText.textContent = text;
+}
+
+function sendAction(act){
+  if (!act) return;
+  if (act.kind === "key") sendKey(act.code);
+  else if (act.kind === "text") {
+    for (var i=0;i<act.text.length;i++) sendKey(act.text.charCodeAt(i));
+  }
+}
+
+function sendKey(code){
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify({t:"key", k:code}));
+  } else {
+    setConnection("off", "未连接");
+  }
+}
+
+function sendText(str){
+  for (var i=0;i<str.length;i++) sendKey(str.charCodeAt(i));
+}
+
+function wsSendJson(obj){
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+}
+
+function scheduleReconnect(){
+  if (reconnectTimer) return;
+  var delay = Math.min(5000, 500 * Math.pow(1.6, wsRetry++));
+  reconnectTimer = setTimeout(function(){ reconnectTimer = null; connectWS(); }, delay);
+}
+
+function connectWS(){
+  if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+  setConnection("warn", "连接中…");
+  connNotice.className = "notice";
+  connNotice.textContent = "正在连接设备 WebSocket…";
+  var proto = location.protocol === "https:" ? "wss://" : "ws://";
+  var wsPort = location.port === "81" ? "" : ":81";
+  try { ws = new WebSocket(proto + location.hostname + wsPort + "/ws"); }
+  catch (e) { setConnection("off", "连接失败"); scheduleReconnect(); return; }
+  ws.binaryType = "arraybuffer";
+  ws.onopen = function(){
+    wsRetry = 0;
+    setConnection("on", "已连接");
+    connNotice.className = "notice good";
+    connNotice.textContent = "已连接计算器。画面将实时同步，按键立即生效。";
+    /* Sync device clock to the browser and ask for a full frame. */
+    wsSendJson({t:"time", epoch: Math.floor(Date.now()/1000)});
+    wsSendJson({t:"full"});
+    frameCount = 0;
+    if (pingTimer) clearInterval(pingTimer);
+    pingTimer = setInterval(function(){
+      if (ws && ws.readyState === 1) {
+        var id = ++pingId;
+        pendingPings[id] = performance.now();
+        wsSendJson({t:"ping", id:id});
+      }
+    }, 2000);
+    sendPingNow();
+    refreshStatus();
+    refreshFiles();
+  };
+  ws.onclose = function(){
+    setConnection("off", "已断开");
+    connNotice.className = "notice bad";
+    connNotice.textContent = "连接已断开，正在自动重连…";
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+    pendingPings = {};
+    latencyEl.textContent = "--";
+    scheduleReconnect();
+  };
+  ws.onerror = function(){
+    if (ws && ws.readyState !== 1) setConnection("off", "连接错误");
+  };
+  ws.onmessage = function(ev){
+    if (ev.data instanceof ArrayBuffer) handleFrame(ev.data);
+    else if (typeof ev.data === "string") handleServerText(ev.data);
+  };
+}
+
+function sendPingNow(){
+  if (ws && ws.readyState === 1) {
+    var id = ++pingId;
+    pendingPings[id] = performance.now();
+    wsSendJson({t:"ping", id:id});
+  }
+}
+
+function handleServerText(text){
+  try {
+    var msg = JSON.parse(text);
+    if (msg.t === "pong" && msg.id != null) {
+      if (pendingPings[msg.id] != null) {
+        var dt = Math.max(0, performance.now() - pendingPings[msg.id]);
+        latencyEl.textContent = Math.round(dt) + " ms";
+        delete pendingPings[msg.id];
+      }
+      return;
+    }
+  } catch (e) { /* ignore unknown text */ }
+}
+
+/* ---------- LCD frame rendering ---------- */
+var canvas = document.getElementById("lcd");
+var ctx = canvas.getContext("2d", {alpha:false});
+var img = ctx.createImageData(320, 240);
+var pal = new Uint8Array(128 * 3);
+var fullFrameSeen = false;
+
+function setPixel(x, y, idx){
+  var o = (y * 320 + x) * 4;
+  var p = (idx & 127) * 3;
+  img.data[o] = pal[p]; img.data[o+1] = pal[p+1]; img.data[o+2] = pal[p+2]; img.data[o+3] = 255;
+}
+
+function handleFrame(buf){
+  var dv = new DataView(buf);
+  if (buf.byteLength < 12) return;
+  if (dv.getUint8(0) !== 67 || dv.getUint8(1) !== 69 || dv.getUint8(2) !== 83 || dv.getUint8(3) !== 49) return;
+  var type = dv.getUint8(4);
+  var rows = dv.getUint8(5);
+  var nbands = dv.getUint8(6);
+  var flags = dv.getUint8(7);
+  var palCount = dv.getUint16(8, true);
+  if (type !== 1 || rows !== 16) return;
+  var off = 12;
+  if (palCount > 128) palCount = 128;
+  if (buf.byteLength < off + palCount * 3) return;
+  for (var i=0;i<palCount;i++) {
+    pal[i*3] = dv.getUint8(off + i*3);
+    pal[i*3+1] = dv.getUint8(off + i*3 + 1);
+    pal[i*3+2] = dv.getUint8(off + i*3 + 2);
+  }
+  off += palCount * 3; /* server always sends 128 entries */
+  if (flags & 1) fullFrameSeen = true;
+  if (!fullFrameSeen) { wsSendJson({t:"full"}); return; }
+  var bandBytes = rows * 320;
+  for (var b=0;b<nbands;b++) {
+    if (off + 1 + bandBytes > buf.byteLength) break;
+    var band = dv.getUint8(off++);
+    var y0 = band * 16;
+    for (var y=0;y<16;y++) {
+      var yy = y0 + y;
+      if (yy >= 240) break;
+      for (var x=0;x<320;x++) {
+        setPixel(x, yy, dv.getUint8(off + y * 320 + x));
+      }
+    }
+    off += bandBytes;
+  }
+  ctx.putImageData(img, 0, 0);
+  frameCount++;
+  frameMeta.textContent = "帧 " + frameCount + " · " + (flags & 1 ? "完整" : nbands + " 条带") + " · " + buf.byteLength + " B";
+}
+
+/* ---------- Side panel: tabs ---------- */
+var tabs = document.querySelectorAll(".tab");
+tabs.forEach(function(tab){
+  tab.addEventListener("click", function(){
+    tabs.forEach(function(x){ x.setAttribute("aria-selected", x === tab ? "true" : "false"); });
+    document.querySelectorAll(".panel").forEach(function(p){ p.classList.toggle("active", p.id === tab.getAttribute("aria-controls")); });
+  });
+});
+
+/* ---------- Status polling ---------- */
+var sMode = document.getElementById("sMode");
+var sIp = document.getElementById("sIp");
+var sWifi = document.getElementById("sWifi");
+var sClients = document.getElementById("sClients");
+var sTime = document.getElementById("sTime");
+var sStorage = document.getElementById("sStorage");
+var sDisplay = document.getElementById("sDisplay");
+var sHeap = document.getElementById("sHeap");
+var wifiText = document.getElementById("wifiText");
+var fwVersion = document.getElementById("fwVersion");
+
+function fmtBytes(n){
+  if (n == null) return "--";
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n/1024).toFixed(1) + " KB";
+  return (n/1048576).toFixed(2) + " MB";
+}
+function applyStatus(s){
+  fwVersion.textContent = s.fw || "--";
+  sMode.textContent = (s.mode === "STA" ? "STA · " : "SoftAP · ") + (s.ssid || "--");
+  sIp.textContent = s.ip || "--";
+  var wifi = s.mode === "STA" ? (s.connected ? ("已连接 " + (s.rssi || 0) + " dBm") : "未连接") : ("热点中 · " + (s.clients || 0) + " 客户端");
+  sWifi.textContent = wifi;
+  wifiText.textContent = s.mode === "STA" && s.rssi ? (s.rssi + " dBm") : (s.mode === "STA" ? "STA" : "AP");
+  sClients.textContent = s.mode === "STA" ? (s.connected ? "已联网" : "0") : String(s.clients || 0);
+  sTime.textContent = (s.date || "--") + " " + (s.time || "--") + (s.time_valid ? "" : " (未同步)");
+  sStorage.textContent = fmtBytes(s.storage_free) + " / " + fmtBytes(s.storage_total);
+  sDisplay.textContent = s.theme_name || "--";
+  sHeap.textContent = Math.round((s.heap_internal||0)/1024) + " / " + Math.round((s.heap_psram||0)/1024) + " KB";
+  document.getElementById("storageBar").style.width = s.storage_total ? ((s.storage_total - s.storage_free) / s.storage_total * 100).toFixed(1) + "%" : "0%";
+  document.getElementById("storageLabel").textContent = fmtBytes(s.storage_free) + " 可用，共 " + fmtBytes(s.storage_total);
+  var timeState = document.getElementById("timeState");
+  timeState.textContent = (s.time_valid ? "已同步" : "未同步（固定初始时间）") + " · " + (s.date || "--") + " " + (s.time || "--");
+}
+
+function refreshStatus(){
+  return fetch("/api/status", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(s){
+    applyStatus(s);
+    if (s.theme != null && document.activeElement !== document.getElementById("themeSel")) document.getElementById("themeSel").value = String(s.theme);
+    if (s.sleep != null && document.activeElement !== document.getElementById("sleepSel")) document.getElementById("sleepSel").value = String(s.sleep);
+    if (s.overlay != null) document.getElementById("overlayChk").checked = !!s.overlay;
+    return s;
+  }).catch(function(){});
+}
+setInterval(refreshStatus, 3000);
+
+/* ---------- Files ---------- */
+var fileList = document.getElementById("fileList");
+function refreshFiles(){
+  return fetch("/api/files", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(d){
+    fileList.innerHTML = "";
+    if (!d.files || !d.files.length) {
+      fileList.innerHTML = "<li class=\"empty\">设备存储为空，可从上方选择文件上传。</li>";
+      return;
+    }
+    d.files.sort(function(a,b){ return a.name.localeCompare(b.name); }).forEach(function(f){
+      var li = document.createElement("li");
+      var nm = document.createElement("span"); nm.className="fname"; nm.textContent = f.name;
+      var sz = document.createElement("span"); sz.className="fsize"; sz.textContent = fmtBytes(f.size);
+      var dl = document.createElement("a"); dl.className="btn small"; dl.textContent="下载"; dl.href="/api/file?name=" + encodeURIComponent(f.name);
+      var del = document.createElement("button"); del.type="button"; del.className="btn small danger"; del.textContent="删除";
+      del.addEventListener("click", function(){
+        if (!confirm("删除 " + f.name + " ？")) return;
+        fetch("/api/files?name=" + encodeURIComponent(f.name), {method:"DELETE"}).then(refreshFiles).then(refreshStatus);
+      });
+      li.appendChild(nm); li.appendChild(sz); li.appendChild(dl); li.appendChild(del);
+      fileList.appendChild(li);
+    });
+  }).catch(function(){
+    fileList.innerHTML = "<li class=\"empty\">无法读取文件列表。</li>";
+  });
+}
+document.getElementById("btnFilesRefresh").addEventListener("click", refreshFiles);
+
+function uploadFile(file, url, bar, statusEl, pctEl, doneCb){
+  var xhr = new XMLHttpRequest();
+  xhr.open("POST", url, true);
+  xhr.upload.onprogress = function(e){
+    if (e.lengthComputable) {
+      var pct = Math.round(e.loaded / e.total * 100);
+      bar.style.width = pct + "%";
+      pctEl.textContent = pct + "%";
+      statusEl.textContent = "上传中 " + fmtBytes(e.loaded) + " / " + fmtBytes(e.total);
+    }
+  };
+  xhr.onload = function(){
+    var ok = xhr.status >= 200 && xhr.status < 300;
+    bar.style.width = ok ? "100%" : "0%";
+    pctEl.textContent = ok ? "100%" : "失败";
+    var msg = xhr.responseText || "";
+    try { var j = JSON.parse(msg); if (j.error) msg = j.error; } catch(e){}
+    statusEl.textContent = ok ? "完成" : ("失败: " + msg);
+    doneCb(ok, xhr.responseText);
+  };
+  xhr.onerror = function(){
+    statusEl.textContent = "网络错误";
+    pctEl.textContent = "失败";
+    doneCb(false, "");
+  };
+  xhr.send(file);
+}
+
+document.getElementById("fileInput").addEventListener("change", function(e){
+  var files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  var bar = document.getElementById("fileProgressBar");
+  var statusEl = document.getElementById("fileStatus");
+  var pctEl = document.getElementById("filePercent");
+  var i = 0;
+  function next(){
+    if (i >= files.length) { refreshFiles(); refreshStatus(); return; }
+    var f = files[i++];
+    if (!/^[A-Za-z0-9._-]+$/.test(f.name) || f.name.length > 47) {
+      statusEl.textContent = "跳过无效文件名: " + f.name;
+      next();
+      return;
+    }
+    uploadFile(f, "/api/files?name=" + encodeURIComponent(f.name), bar, statusEl, pctEl, function(ok){ if (ok) next(); });
+  }
+  next();
+});
+
+/* ---------- OTA ---------- */
+document.getElementById("btnOta").addEventListener("click", function(){
+  var input = document.getElementById("fwInput");
+  var f = input.files && input.files[0];
+  var statusEl = document.getElementById("otaStatus");
+  var pctEl = document.getElementById("otaPercent");
+  var bar = document.getElementById("otaBar");
+  var btn = this;
+  if (!f) { statusEl.textContent = "请先选择 calc.bin"; return; }
+  if (f.size > 4 * 1024 * 1024) { statusEl.textContent = "镜像超过 4 MB"; return; }
+  if (!confirm("将 " + f.name + " (" + fmtBytes(f.size) + ") 写入设备并重启，继续？")) return;
+  btn.disabled = true;
+  statusEl.textContent = "开始上传…";
+  uploadFile(f, "/api/ota", bar, statusEl, pctEl, function(ok){
+    if (ok) {
+      statusEl.textContent = "升级成功，设备正在重启…";
+      setConnection("warn", "重启中…");
+      setTimeout(function(){ wsRetry = 0; connectWS(); refreshStatus(); }, 4000);
+    } else {
+      btn.disabled = false;
+    }
+  });
+});
+
+/* ---------- Settings ---------- */
+var wifiMode = "ap";
+document.querySelectorAll("#wifiModeSeg button").forEach(function(b){
+  b.addEventListener("click", function(){
+    wifiMode = b.dataset.mode;
+    document.querySelectorAll("#wifiModeSeg button").forEach(function(x){ x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+  });
+});
+
+function loadWifi(){
+  return fetch("/api/wifi", {cache:"no-store"}).then(function(r){ return r.json(); }).then(function(w){
+    wifiMode = w.mode === "sta" ? "sta" : "ap";
+    document.querySelectorAll("#wifiModeSeg button").forEach(function(x){ x.setAttribute("aria-pressed", x.dataset.mode === wifiMode ? "true" : "false"); });
+    document.getElementById("apSsid").value = w.ap_ssid || "Calc-AP";
+    document.getElementById("apPass").value = w.ap_pass || "";
+    document.getElementById("staSsid").value = w.sta_ssid || "";
+    document.getElementById("staPass").value = "";
+    document.getElementById("wifiNotice").textContent = "当前 " + (w.mode === "sta" ? "STA" : "SoftAP") + " · IP " + (w.ip || "--") + "。热点 " + (w.ap_pass ? "已设密码" : "无密码开放") + "，默认 Calc-AP，浏览器访问 http://192.168.4.1。";
+  }).catch(function(){});
+}
+
+document.getElementById("btnWifiApply").addEventListener("click", function(){
+  var payload = {
+    mode: wifiMode,
+    ap_ssid: document.getElementById("apSsid").value.trim(),
+    ap_pass: document.getElementById("apPass").value,
+    sta_ssid: document.getElementById("staSsid").value.trim()
+  };
+  var sp = document.getElementById("staPass").value;
+  if (sp) payload.sta_pass = sp;
+  fetch("/api/wifi", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)})
+    .then(function(r){ return r.json(); }).then(function(d){
+      var n = document.getElementById("wifiNotice");
+      n.className = "notice " + (d.ok ? "good" : "bad");
+      n.textContent = d.ok ? "已保存，正在应用网络配置。若热点名称/密码变化，请重新连接新的热点。" : ("保存失败: " + (d.error || "未知错误"));
+      setTimeout(function(){ wsRetry = 0; connectWS(); refreshStatus(); }, 2500);
+    }).catch(function(e){
+      var n = document.getElementById("wifiNotice");
+      n.className = "notice bad"; n.textContent = "请求失败: " + e;
+    });
+});
+
+document.getElementById("btnDisplayApply").addEventListener("click", function(){
+  var payload = {
+    theme: parseInt(document.getElementById("themeSel").value, 10),
+    sleep: parseInt(document.getElementById("sleepSel").value, 10),
+    overlay: document.getElementById("overlayChk").checked
+  };
+  fetch("/api/settings", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)})
+    .then(function(r){ return r.json(); }).then(function(){ refreshStatus(); wsSendJson({t:"full"}); });
+});
+
+function syncTimeNow(){
+  var epoch = Math.floor(Date.now() / 1000);
+  fetch("/api/time", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({epoch:epoch})})
+    .then(refreshStatus);
+  wsSendJson({t:"time", epoch:epoch});
+}
+document.getElementById("btnSyncTime").addEventListener("click", syncTimeNow);
+document.getElementById("btnTimeNow").addEventListener("click", syncTimeNow);
+document.getElementById("btnTimeApply").addEventListener("click", function(){
+  var v = document.getElementById("timeInput").value;
+  if (!v) return;
+  var d = new Date(v);
+  if (isNaN(d.getTime())) return;
+  var epoch = Math.floor(d.getTime() / 1000);
+  fetch("/api/time", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({epoch:epoch})}).then(refreshStatus);
+});
+function fillTimeInput(s){
+  if (!s.epoch || document.activeElement === document.getElementById("timeInput")) return;
+  var d = new Date(s.epoch * 1000);
+  var pad = function(n){ return String(n).padStart(2,"0"); };
+  document.getElementById("timeInput").value = d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+var _applyStatus = applyStatus;
+applyStatus = function(s){ _applyStatus(s); fillTimeInput(s); };
+
+/* ---------- Top bar quick actions ---------- */
+document.getElementById("btnHome").addEventListener("click", function(){ sendKey(KC.QUIT); });
+document.getElementById("btnFull").addEventListener("click", function(){ fullFrameSeen = false; wsSendJson({t:"full"}); });
+document.getElementById("btnSendExpr").addEventListener("click", function(){
+  var inp = document.getElementById("exprQuick");
+  if (!inp.value) return;
+  sendText(inp.value);
+  sendKey(KC.EXE);
+  inp.value = "";
+});
+document.getElementById("exprQuick").addEventListener("keydown", function(e){
+  if (e.key === "Enter") { e.preventDefault(); document.getElementById("btnSendExpr").click(); }
+});
+
+/* ---------- PC keyboard mapping ---------- */
+var pcIdMap = {
+  "0":"num0","1":"num1","2":"num2","3":"num3","4":"num4","5":"num5","6":"num6","7":"num7","8":"num8","9":"num9",
+  ".":"dot","+":"add","-":"sub","*":"mul","/":"div","^":"pow","(":"lpar",")":"rpar",",":"comma",
+  "Enter":"enter","Backspace":"del","Delete":"del","Escape":"clear",
+  "ArrowUp":"nav-up","ArrowDown":"nav-down","ArrowLeft":"nav-left","ArrowRight":"nav-right",
+  "F1":"sf1","F2":"sf2","F3":"sf3","F4":"sf4","F5":"sf5"
+};
+window.addEventListener("keydown", function(e){
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  var el = document.activeElement;
+  if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+  if (e.key === "Tab") { e.preventDefault(); sendKey(KC.RIGHT); return; }
+  if (el && el.tagName === "BUTTON" && (e.key === "Enter" || e.key === " ")) return;
+  /* physical top-row F1-F5 with Shift: F6-F10 (second functions) */
+  if (e.shiftKey && /^F[1-5]$/.test(e.key)) {
+    e.preventDefault();
+    if (mod === null) setMod("2nd");
+    resolveAndSend(e.key.toLowerCase());
+    return;
+  }
+  var id = pcIdMap[e.key];
+  if (id) {
+    e.preventDefault();
+    if (id.indexOf("nav-") === 0) {
+      var dir = id.slice(4);
+      var codes = {up:KC.UP,down:KC.DOWN,left:KC.LEFT,right:KC.RIGHT};
+      sendAction(k(codes[dir]));
+    } else {
+      resolveAndSend(id);
+    }
+    return;
+  }
+  if (e.key.length === 1) {
+    e.preventDefault();
+    if (mod === "alpha" && /[a-z]/i.test(e.key)) {
+      var up = e.key.toUpperCase();
+      clearMod();
+      sendKey(up.charCodeAt(0));
+    } else {
+      clearMod();
+      sendKey(e.key.charCodeAt(0));
+    }
+  }
+});
+window.addEventListener("keyup", function(e){
+  if (e.key === "Shift" && mod === "2nd") { /* keep sticky modifier visible */ }
+});
+
+/* ---------- init ---------- */
+setMod(null);
+setConnection("warn", "连接中…");
+refreshStatus();
+loadWifi();
+refreshFiles();
+connectWS();
+})();
+</script>
+</body>
+</html>

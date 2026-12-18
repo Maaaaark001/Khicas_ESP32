@@ -43,7 +43,7 @@ bool mi_eval_text(const char * s,char * res,int cap); // mathinput_eval.cc
 // edit area (2D), and the line with the giac text, between the status line and the F-key menu.
 // Screen coordinates: the text functions (os_draw_string*, Printmini) add STATUS_AREA_PX to y,
 // the menu line (Printmini at C58) is at C58+STATUS_AREA_PX on the screen.
-static const int MIE_X0=0,MIE_X1=LCD_WIDTH_PX,MIE_Y0=STATUS_AREA_PX+2,MIE_Y1=C58,MIE_TXT=C58+3,MIE_BOT=C58+STATUS_AREA_PX;
+static const int MIE_X0=0,MIE_X1=LCD_WIDTH_PX,MIE_Y0=STATUS_AREA_PX+2,MIE_Y1=C58-10,MIE_TXT=C58-7,MIE_BOT=C58+6; /* _p32.py: bottom bar starts at C58+6 */
 // the end of the history is shown above the edit area (console.cc), on rows of MIE_ROWH px
 static const int MIE_ROWH=15;
 void console_disp_tail(int rows);

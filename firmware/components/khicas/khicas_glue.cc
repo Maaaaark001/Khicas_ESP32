@@ -13,7 +13,12 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
+
+#include <stdio.h>
+#include <string.h>
 
 /* --- hooks the CE build provided ----------------------------------------- */
 
@@ -82,25 +87,72 @@ int main1(void);
  * tests the ranges in order. */
 extern "C" void sdk_init(void);
 
+static volatile bool s_running;
+static SemaphoreHandle_t s_start_sem;
+static TaskHandle_t s_task;
+static char s_pending_script[32];
+
+int run_script(const char *filename);
+
 static void khicas_task(void *arg)
 {
 	(void) arg;
-	ESP_LOGI("khicas", "starting the shell");
+	for (;;) {
+		xSemaphoreTake(s_start_sem, portMAX_DELAY);
+		ESP_LOGI("khicas", "starting the shell");
 
-	sdk_init();
-	mp_stack_ctrl_init();
+		sdk_init();
+		mp_stack_ctrl_init();
 
-	/* main.cc:1345: the caches live right after the framebuffer, and
-	 * ce_screen_init() reserves exactly this tail. */
-	giac::tab11 = (giac::char11 *) (((unsigned char *) lcd_Ram) + LCD_WIDTH_PX * LCD_HEIGHT_PX);
-	giac::tab16 = (giac::char16 *) (giac::tab11 + giac::ALLOC11);
-	giac::tab15 = (giac::char15 *) (giac::tab16 + giac::ALLOC16);
-	giac::tab36 = (giac::char36 *) (giac::tab15 + giac::ALLOC15);
+		/* main.cc:1345: the caches live right after the framebuffer, and
+		 * ce_screen_init() reserves exactly this tail. */
+		giac::tab11 = (giac::char11 *) (((unsigned char *) lcd_Ram) + LCD_WIDTH_PX * LCD_HEIGHT_PX);
+		giac::tab16 = (giac::char16 *) (giac::tab11 + giac::ALLOC11);
+		giac::tab15 = (giac::char15 *) (giac::tab16 + giac::ALLOC16);
+		giac::tab36 = (giac::char36 *) (giac::tab15 + giac::ALLOC15);
 
-	main1();
-	ESP_LOGW("khicas", "the shell returned; idling");
-	for (;;)
-		vTaskDelay(pdMS_TO_TICKS(1000));
+		main1();
+		/* QUIT/EXIT returns from main1() after saving the session. Signal the
+		 * launcher supervisor so it can redraw the home screen. */
+		ESP_LOGW("khicas", "the shell returned to launcher");
+		s_running = false;
+	}
+}
+
+extern "C" bool khicas_is_running(void)
+{
+	return s_running;
+}
+
+/* Called by main1() once the console is initialized: if the launcher asked for
+ * an example/script, run it in the normal shell before the prompt loop. */
+extern "C" int ce_khicas_boot_script(void)
+{
+	char name[32];
+
+	if (s_pending_script[0] == 0)
+		return 0;
+	strncpy(name, s_pending_script, sizeof name - 1);
+	name[sizeof name - 1] = 0;
+	s_pending_script[0] = 0;
+	return run_script(name);
+}
+
+/* Reserve the 32 KB internal-SRAM stack while the heap is still whole. The task
+ * blocks on a binary semaphore until the launcher enters KhiCAS. */
+extern "C" void khicas_init(void)
+{
+	if (s_start_sem == NULL)
+		s_start_sem = xSemaphoreCreateBinary();
+	if (s_start_sem != NULL && s_task == NULL) {
+		if (xTaskCreatePinnedToCore(khicas_task, "khicas", 32 * 1024, NULL, 5, &s_task, 1) != pdPASS) {
+			s_task = NULL;
+			ESP_LOGE("khicas", "failed to reserve task (internal free %u KB)",
+			         (unsigned) (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
+		} else {
+			ESP_LOGI("khicas", "reserved 32 KB task stack on core 1");
+		}
+	}
 }
 
 extern "C" void khicas_start(void)
@@ -110,5 +162,22 @@ extern "C" void khicas_start(void)
 	 * puts a VLA of the whole session (file.cc:203) on this stack, and an overflow
 	 * here lands in the neighbouring heap block - which is exactly how the first
 	 * "tlsf align_up" panic appeared. 32 KB leaves room for that VLA. */
-	xTaskCreatePinnedToCore(khicas_task, "khicas", 32 * 1024, NULL, 5, NULL, 1);
+	s_running = true;
+	if (s_task == NULL)
+		khicas_init();
+	if (s_task == NULL) {
+		s_running = false;
+		ESP_LOGE("khicas", "failed to create task");
+		return;
+	}
+	xSemaphoreGive(s_start_sem);
+}
+
+extern "C" void khicas_start_script(const char *script)
+{
+	if (script != NULL)
+		snprintf(s_pending_script, sizeof s_pending_script, "%.31s", script);
+	else
+		s_pending_script[0] = 0;
+	khicas_start();
 }

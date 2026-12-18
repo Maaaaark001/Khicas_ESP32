@@ -73,12 +73,17 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
 target_compile_options(${COMPONENT_LIB} PRIVATE
   # -O3: the CAS is the payload; release build, measured with bench_khicas.py.
   # -fno-strict-aliasing is required: giac aliases gen/ref_* layouts by hand.
-  # -flto: cross-file inlining of the many tiny gen accessors across the 40
-  # giac .cc files (link-time flag is added below via INTERFACE).
-  -O3 -fomit-frame-pointer -fno-strict-aliasing -flto
+  # -flto=4: cross-file inlining of the many tiny gen accessors across the 40
+  # giac .cc files.  The =4 parallelises the 111 LTRANS link jobs on this
+  # 4-core host; plain -flto made every incremental relink take ~5 minutes.
+  # Link-time flag is added below via INTERFACE with the same job count.
+  -O3 -fomit-frame-pointer -fno-strict-aliasing -flto=4
   -fno-rtti -fno-exceptions -w
   "-include${CMAKE_CURRENT_LIST_DIR}/shim/ce_shell_prelude.h")
-target_link_options(${COMPONENT_LIB} INTERFACE -flto)
+# IDF puts -fno-lto on the final link line; with GCC 15 a bare -flto=4 after
+# -fno-lto does not enable the linker plugin, while plain -flto does.  Keep
+# both: -flto enables the LTO plugin and -flto=4 sets the parallel job count.
+target_link_options(${COMPONENT_LIB} INTERFACE -flto -flto=4)
 
 # GCC 15.2 Xtensa ICE workaround: with -flto, the stable_sort template copy in
 # kseries.cc crashes the IRA pass after IPA-SRA clamps it

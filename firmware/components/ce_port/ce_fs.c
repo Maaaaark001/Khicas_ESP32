@@ -41,9 +41,11 @@ typedef struct {
 	char name[CE_NAME_MAX];
 	var_t *var;		/* size + data[]; malloc'ed as one block */
 	int dirty;
+	uint32_t stamp;		/* LRU order for cache eviction */
 } ce_appvar_t;
 
 static ce_appvar_t s_vars[CE_MAX_APPVAR];
+static uint32_t s_use_seq;
 
 /* CE variable names are at most 8 characters and FATFS wants something
  * printable, so fold anything suspicious into '_'. */
@@ -136,16 +138,24 @@ static ce_appvar_t *ce_alloc_slot(const char *name, uint16_t size)
 		}
 	}
 	if (v == NULL) {
-		/* Table full: recycle the oldest slot. */
+		/* Table full: recycle the least-recently-used slot. */
 		v = &s_vars[0];
+		for (int i = 1; i < CE_MAX_APPVAR; i++) {
+			if (s_vars[i].stamp < v->stamp)
+				v = &s_vars[i];
+		}
 		ce_drop(v);
 	}
-	v->var = (var_t *) malloc(sizeof(var_t) + size);
+	/* One extra zero byte: KhiCAS read_file() peeks at data[size] as a
+	 * terminator check, so reading past the AppVar payload must be safe. */
+	v->var = (var_t *) malloc(sizeof(var_t) + size + 1);
 	if (v->var == NULL)
 		return NULL;
 	v->var->size = size;
+	v->var->data[size] = 0;
 	v->used = 1;
 	v->dirty = 0;
+	v->stamp = ++s_use_seq;
 	ce_copy_name(v->name, sizeof v->name, name);
 	return v;
 }
@@ -174,8 +184,10 @@ var_t *os_GetAppVarData(const char *name, int *archived)
 
 	if (archived != NULL)
 		*archived = 0;
-	if (v != NULL)
+	if (v != NULL) {
+		v->stamp = ++s_use_seq;
 		return v->var;
+	}
 
 	ce_path(path, sizeof path, name);
 	fp = fopen(path, "rb");
@@ -198,6 +210,7 @@ var_t *os_GetAppVarData(const char *name, int *archived)
 		ce_drop(v);
 		return NULL;
 	}
+	v->var->data[size] = 0;
 	fclose(fp);
 	return v->var;
 }
@@ -302,11 +315,45 @@ size_t os_MemChk(void **free)
 
 /* The AppVars are ordinary files, so the partition has to be mounted before the
  * shell asks for one. The table starts empty; the first save creates the files. */
+void ce_fs_info(uint64_t *total, uint64_t *free_bytes)
+{
+	uint64_t t = 0, f = 0;
+
+	if (esp_vfs_fat_info(CE_ROOT, &t, &f) != ESP_OK) {
+		t = f = 0;
+	}
+	if (total != NULL)
+		*total = t;
+	if (free_bytes != NULL)
+		*free_bytes = f;
+}
+
+void ce_fs_flush_all(void)
+{
+	for (int i = 0; i < CE_MAX_APPVAR; i++) {
+		if (s_vars[i].used && ce_write_back(&s_vars[i]) != 0)
+			ESP_LOGW(TAG, "flush %s failed", s_vars[i].name);
+	}
+}
+
+void ce_fs_forget(const char *name)
+{
+	ce_appvar_t *v;
+
+	if (name == NULL)
+		return;
+	v = ce_find(name);
+	if (v != NULL) {
+		v->dirty = 0;   /* discard the cached copy, keep the file as-is */
+		ce_drop(v);
+	}
+}
+
 esp_err_t ce_fs_init(void)
 {
 	esp_vfs_fat_mount_config_t cfg = {
 		.format_if_mount_failed = true,   /* first boot: the partition is blank */
-		.max_files = 6,
+		.max_files = 16,
 		.allocation_unit_size = 4096,
 		.disk_status_check_enable = false,
 		.use_one_fat = false,

@@ -24,6 +24,9 @@
 #include "file.h"
 #include <sys/lcd.h>
 
+// _p38.py: keep graphs above the 20 px themed softkey bar (y=220..239)
+#define KHICAS_PLOT_HEIGHT (LCD_HEIGHT_PX - STATUS_AREA_PX - 20)
+
 extern giac::context * contextptr;
 
 #ifndef NO_NAMESPACE_GIAC
@@ -4187,7 +4190,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     bool do_ortho=ortho;
     if (!do_ortho){
       double w=LCD_WIDTH_PX;
-      double h=LCD_HEIGHT_PX-STATUS_AREA_PX;
+      double h=KHICAS_PLOT_HEIGHT;
       double window_w=window_xmax-window_xmin,window_h=window_ymax-window_ymin;
       double tst=h/w*window_w/window_h;
       if (tst>0.7 && tst<1.4)
@@ -4202,7 +4205,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
   void Graph2d::orthonormalize(){ 
     // Center of the directions, orthonormalize
     double w=LCD_WIDTH_PX;
-    double h=LCD_HEIGHT_PX-STATUS_AREA_PX;
+    double h=KHICAS_PLOT_HEIGHT;
     double window_w=window_xmax-window_xmin,window_h=window_ymax-window_ymin;
     double window_hsize=h/w*window_w;
     if (window_h > window_hsize*1.01){ // enlarge horizontally
@@ -4223,7 +4226,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
 
   void Graph2d::update(){
     x_scale=LCD_WIDTH_PX/(window_xmax-window_xmin);    
-    y_scale=(LCD_HEIGHT_PX-STATUS_AREA_PX)/(window_ymax-window_ymin);    
+    y_scale=KHICAS_PLOT_HEIGHT/(window_ymax-window_ymin);    
   }
 
   // Cached ticks are already numeric; converting them must not poll Clear.
@@ -4778,7 +4781,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     }
     //dbg_printf("tracemode add end\n");
     double x_scale=LCD_WIDTH_PX/(window_xmax-window_xmin);
-    double y_scale=(LCD_HEIGHT_PX-STATUS_AREA_PX)/(window_ymax-window_ymin);
+    double y_scale=KHICAS_PLOT_HEIGHT/(window_ymax-window_ymin);
     double i,j;
     if (findij(G,x_scale,y_scale,i,j,contextptr)){
       current_i=int(i+.5);
@@ -4797,7 +4800,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
   void Graph2d::init_tracemode(){
     tracemode_mark=0.0;
     double w=LCD_WIDTH_PX;
-    double h=LCD_HEIGHT_PX-STATUS_AREA_PX;
+    double h=KHICAS_PLOT_HEIGHT;
     double window_w=window_xmax-window_xmin,window_h=window_ymax-window_ymin;
     double r=h/w*window_w/window_h;
     tracemode=1;//(r>0.7 && r<1.4)?7:3;
@@ -5008,7 +5011,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     if (g._SYMBptr->feuille.type!=_VECT)
       return;
     vecteur f=*g._SYMBptr->feuille._VECTptr;
-    int mxw=LCD_WIDTH_PX,myw=LCD_HEIGHT_PX-STATUS_AREA_PX;
+    int mxw=LCD_WIDTH_PX,myw=KHICAS_PLOT_HEIGHT;
     double i0,j0,i0save,j0save,i1,j1;
     int fs=f.size();
     if ((fs==4) && (s==at_parameter)){
@@ -5354,7 +5357,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     if (window_ymin>=window_ymax) autoscale();
     int save_clip_ymin=clip_ymin;
     clip_ymin=STATUS_AREA_PX;
-    int horizontal_pixels=LCD_WIDTH_PX,vertical_pixels=LCD_HEIGHT_PX-STATUS_AREA_PX,deltax=0,deltay=STATUS_AREA_PX,clip_x=0,clip_y=0,clip_w=horizontal_pixels,clip_h=vertical_pixels;
+    int horizontal_pixels=LCD_WIDTH_PX,vertical_pixels=KHICAS_PLOT_HEIGHT,deltax=0,deltay=STATUS_AREA_PX,clip_x=0,clip_y=0,clip_w=horizontal_pixels,clip_h=vertical_pixels;
     drawRectangle(0,STATUS_AREA_PX,LCD_WIDTH_PX,LCD_HEIGHT_PX-STATUS_AREA_PX,COLOR_WHITE);//Bdisp_AllClr_VRAM();
     // Draw axis
     double I0,J0;

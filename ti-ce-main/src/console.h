@@ -85,7 +85,7 @@ struct DISPBOX {
 
 enum CONSOLE_SCREEN_SPEC{
   LINE_MAX = 64,
-  LINE_DISP_MAX = 14,
+  LINE_DISP_MAX = 13, /* _p32.py: leave room for the 20 px bottom bar */
   COL_DISP_MAX = 39,
   EDIT_LINE_MAX = 2048
 };

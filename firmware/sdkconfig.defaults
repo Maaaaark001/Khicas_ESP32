@@ -50,3 +50,6 @@ CONFIG_COMPILER_OPTIMIZATION_PERF=y
 # say which check tripped, which cost a full debugging round.
 # CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT is not set
 CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+# --- display: ST7789 at 80 MHz, 32-row DMA bands (8 bands/frame) ---
+CONFIG_CE_LCD_SPI_FREQ_MHZ=80
+CONFIG_CE_LCD_BAND_ROWS=16

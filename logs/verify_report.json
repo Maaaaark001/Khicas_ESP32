@@ -1,39 +1,39 @@
 {
- "timestamp": "2026-12-17 04:03:17",
+ "timestamp": "2026-12-19 03:59:27",
  "port": "COM3",
- "passed": 93,
- "total": 93,
- "seconds": 138.40653777122498,
+ "passed": 106,
+ "total": 106,
+ "seconds": 193.4976167678833,
  "results": [
   {
    "category": "基础算术",
    "name": "加减乘除",
    "ok": true,
-   "detail": "2+2 -> 4 (0.02s)"
+   "detail": "2+2 -> 4 (0.20s)"
   },
   {
    "category": "基础算术",
    "name": "有理数运算",
    "ok": true,
-   "detail": "1/3+1/6 -> 1/2 (0.02s)"
+   "detail": "1/3+1/6 -> 1/2 (0.03s)"
   },
   {
    "category": "基础算术",
    "name": "大整数幂 2^100",
    "ok": true,
-   "detail": "2^100 -> 1267650600228229401496703205376 (0.03s)"
+   "detail": "2^100 -> 1267650600228229401496703205376 (0.01s)"
   },
   {
    "category": "基础算术",
    "name": "阶乘 20!",
    "ok": true,
-   "detail": "20! -> 2432902008176640000 (0.02s)"
+   "detail": "20! -> 2432902008176640000 (0.03s)"
   },
   {
    "category": "基础算术",
    "name": "小数显示",
    "ok": true,
-   "detail": "0.75 -> 0.75 (0.02s)"
+   "detail": "0.75 -> 0.75 (0.01s)"
   },
   {
    "category": "基础算术",
@@ -57,7 +57,7 @@
    "category": "基础算术",
    "name": "整数余数",
    "ok": true,
-   "detail": "irem(17,5) -> 2 (0.01s)"
+   "detail": "irem(17,5) -> 2 (0.02s)"
   },
   {
    "category": "基础算术",
@@ -81,13 +81,13 @@
    "category": "数值计算",
    "name": "浮点 sqrt(2)",
    "ok": true,
-   "detail": "evalf(sqrt(2)) -> 1.41421 (0.02s)"
+   "detail": "evalf(sqrt(2)) -> 1.41421 (0.01s)"
   },
   {
    "category": "数值计算",
    "name": "浮点 sin(1)",
    "ok": true,
-   "detail": "evalf(sin(1)) -> 0.841471 (0.02s)"
+   "detail": "evalf(sin(1)) -> 0.841471 (0.04s)"
   },
   {
    "category": "数值计算",
@@ -111,13 +111,13 @@
    "category": "复数",
    "name": "复数模",
    "ok": true,
-   "detail": "abs(3+4*i) -> 5 (0.02s)"
+   "detail": "abs(3+4*i) -> 5 (0.03s)"
   },
   {
    "category": "复数",
    "name": "实部",
    "ok": true,
-   "detail": "re(2+3*i) -> 2 (0.01s)"
+   "detail": "re(2+3*i) -> 2 (0.03s)"
   },
   {
    "category": "复数",
@@ -129,7 +129,7 @@
    "category": "复数",
    "name": "共轭",
    "ok": true,
-   "detail": "conj(2+3*i) -> 2-3*i (0.01s)"
+   "detail": "conj(2+3*i) -> 2-3*i (0.02s)"
   },
   {
    "category": "符号代数",
@@ -141,13 +141,13 @@
    "category": "符号代数",
    "name": "因式分解",
    "ok": true,
-   "detail": "factor(x^8-1) -> (x-1)*(x+1)*(x^2+1)*(x^4+1) (0.02s)"
+   "detail": "factor(x^8-1) -> (x-1)*(x+1)*(x^2+1)*(x^4+1) (0.03s)"
   },
   {
    "category": "符号代数",
    "name": "化简",
    "ok": true,
-   "detail": "simplify((x^2-1)/(x-1)) -> x+1 (0.02s)"
+   "detail": "simplify((x^2-1)/(x-1)) -> x+1 (0.03s)"
   },
   {
    "category": "符号代数",
@@ -159,7 +159,7 @@
    "category": "符号代数",
    "name": "通分整理",
    "ok": true,
-   "detail": "normal((x+1)^2-1) -> x^2+2*x (0.02s)"
+   "detail": "normal((x+1)^2-1) -> x^2+2*x (0.03s)"
   },
   {
    "category": "符号代数",
@@ -171,13 +171,13 @@
    "category": "符号代数",
    "name": "三角展开",
    "ok": true,
-   "detail": "texpand(sin(x+y)) -> sin(x)*cos(y)+cos(x)*sin(y) (0.02s)"
+   "detail": "texpand(sin(x+y)) -> sin(x)*cos(y)+cos(x)*sin(y) (0.01s)"
   },
   {
    "category": "方程求解",
    "name": "一元二次方程",
    "ok": true,
-   "detail": "solve(x^2-4=0,x) -> list[-2, 2] (0.04s)"
+   "detail": "solve(x^2-4=0,x) -> list[-2, 2] (0.03s)"
   },
   {
    "category": "方程求解",
@@ -201,7 +201,7 @@
    "category": "求和求积",
    "name": "平方和 1..10",
    "ok": true,
-   "detail": "sum(k^2,k,1,10) -> 385 (0.03s)"
+   "detail": "sum(k^2,k,1,10) -> 385 (0.02s)"
   },
   {
    "category": "求和求积",
@@ -231,7 +231,7 @@
    "category": "微积分",
    "name": "导数",
    "ok": true,
-   "detail": "diff(x^2*sin(x),x) -> 2*x*sin(x)+x^2*cos(x) (0.02s)"
+   "detail": "diff(x^2*sin(x),x) -> 2*x*sin(x)+x^2*cos(x) (0.03s)"
   },
   {
    "category": "微积分",
@@ -243,43 +243,43 @@
    "category": "微积分",
    "name": "不定积分 1/(1+x^2)",
    "ok": true,
-   "detail": "integrate(1/(1+x^2),x) -> atan(x) (0.04s)"
+   "detail": "integrate(1/(1+x^2),x) -> atan(x) (0.05s)"
   },
   {
    "category": "微积分",
    "name": "不定积分 x*exp(x)",
    "ok": true,
-   "detail": "integrate(x*exp(x),x) -> exp(x)*(x-1) (0.04s)"
+   "detail": "integrate(x*exp(x),x) -> (x-1)*exp(x) (0.03s)"
   },
   {
    "category": "微积分",
    "name": "不定积分 ln(x)",
    "ok": true,
-   "detail": "integrate(ln(x),x) -> x*ln(x)-x (0.03s)"
+   "detail": "integrate(ln(x),x) -> x*ln(x)-x (0.02s)"
   },
   {
    "category": "微积分",
    "name": "不定积分 sqrt(1-x^2)",
    "ok": true,
-   "detail": "integrate(sqrt(1-x^2),x) -> 1/2*asin(x)+1/2*x*sqrt(-x^2+1) (0.14s)"
+   "detail": "integrate(sqrt(1-x^2),x) -> 1/2*x*sqrt(-x^2+1)+1/2*asin(x) (0.15s)"
   },
   {
    "category": "微积分",
    "name": "定积分 sqrt(1-x^2) [-1,1]",
    "ok": true,
-   "detail": "integrate(sqrt(1-x^2),x,-1,1) -> 1/2*pi (0.21s)"
+   "detail": "integrate(sqrt(1-x^2),x,-1,1) -> 1/2*pi (0.22s)"
   },
   {
    "category": "微积分",
    "name": "定积分 sqrt(1-x^2) [0,1]",
    "ok": true,
-   "detail": "integrate(sqrt(1-x^2),x,0,1) -> 1/4*pi (0.03s)"
+   "detail": "integrate(sqrt(1-x^2),x,0,1) -> 1/4*pi (0.04s)"
   },
   {
    "category": "微积分",
    "name": "定积分 sin(x) [0,pi]",
    "ok": true,
-   "detail": "integrate(sin(x),x,0,pi) -> 2 (0.05s)"
+   "detail": "integrate(sin(x),x,0,pi) -> 2 (0.03s)"
   },
   {
    "category": "微积分",
@@ -291,31 +291,31 @@
    "category": "微积分",
    "name": "定积分浮点求值",
    "ok": true,
-   "detail": "evalf(integrate(sqrt(1-x^2),x,0,1)) -> 0.785398 (0.03s)"
+   "detail": "evalf(integrate(sqrt(1-x^2),x,0,1)) -> 0.785398 (0.05s)"
   },
   {
    "category": "线性代数",
    "name": "2x2 行列式",
    "ok": true,
-   "detail": "det([[1,2],[3,4]]) -> -2 (0.03s)"
+   "detail": "det([[1,2],[3,4]]) -> -2 (0.02s)"
   },
   {
    "category": "线性代数",
    "name": "3x3 行列式",
    "ok": true,
-   "detail": "det([[1,2,3],[0,1,4],[5,6,0]]) -> 1 (0.01s)"
+   "detail": "det([[1,2,3],[0,1,4],[5,6,0]]) -> 1 (0.02s)"
   },
   {
    "category": "线性代数",
    "name": "2x2 逆矩阵",
    "ok": true,
-   "detail": "inv([[1,2],[3,4]]) -> [[-2, 1],   [3/2, -1/2]] (0.03s)"
+   "detail": "inv([[1,2],[3,4]]) -> [[-2, 1],   [3/2, -1/2]] (0.02s)"
   },
   {
    "category": "线性代数",
    "name": "矩阵秩",
    "ok": true,
-   "detail": "rank([[1,2],[2,4]]) -> 1 (0.04s)"
+   "detail": "rank([[1,2],[2,4]]) -> 1 (0.03s)"
   },
   {
    "category": "线性代数",
@@ -327,7 +327,7 @@
    "category": "线性代数",
    "name": "矩阵乘法",
    "ok": true,
-   "detail": "[[1,2],[3,4]]*[[1,0],[0,1]] -> [[1, 2],   [3, 4]] (0.03s)"
+   "detail": "[[1,2],[3,4]]*[[1,0],[0,1]] -> [[1, 2],   [3, 4]] (0.02s)"
   },
   {
    "category": "三角/对数",
@@ -339,13 +339,13 @@
    "category": "三角/对数",
    "name": "cos(pi/3)",
    "ok": true,
-   "detail": "cos(pi/3) -> 1/2 (0.02s)"
+   "detail": "cos(pi/3) -> 1/2 (0.03s)"
   },
   {
    "category": "三角/对数",
    "name": "tan(pi/4)",
    "ok": true,
-   "detail": "tan(pi/4) -> 1 (0.02s)"
+   "detail": "tan(pi/4) -> 1 (0.03s)"
   },
   {
    "category": "三角/对数",
@@ -357,37 +357,37 @@
    "category": "三角/对数",
    "name": "acos(1/2)",
    "ok": true,
-   "detail": "acos(1/2) -> 1/3*pi (0.03s)"
+   "detail": "acos(1/2) -> 1/3*pi (0.04s)"
   },
   {
    "category": "三角/对数",
    "name": "atan(1)",
    "ok": true,
-   "detail": "atan(1) -> 1/4*pi (0.02s)"
+   "detail": "atan(1) -> 1/4*pi (0.01s)"
   },
   {
    "category": "三角/对数",
    "name": "exp(0)",
    "ok": true,
-   "detail": "exp(0) -> 1 (0.03s)"
+   "detail": "exp(0) -> 1 (0.02s)"
   },
   {
    "category": "三角/对数",
    "name": "ln(exp(2))",
    "ok": true,
-   "detail": "ln(exp(2)) -> 2 (0.03s)"
+   "detail": "ln(exp(2)) -> 2 (0.01s)"
   },
   {
    "category": "三角/对数",
    "name": "sqrt(2)^2",
    "ok": true,
-   "detail": "sqrt(2)^2 -> 2 (0.02s)"
+   "detail": "sqrt(2)^2 -> 2 (0.01s)"
   },
   {
    "category": "三角/对数",
    "name": "sqrt(16)",
    "ok": true,
-   "detail": "sqrt(16) -> 4 (0.02s)"
+   "detail": "sqrt(16) -> 4 (0.03s)"
   },
   {
    "category": "数论",
@@ -417,7 +417,7 @@
    "category": "变量与函数",
    "name": "引用变量 a+1",
    "ok": true,
-   "detail": "a+1 -> 6 (0.02s)"
+   "detail": "a+1 -> 6 (0.03s)"
   },
   {
    "category": "变量与函数",
@@ -435,91 +435,175 @@
    "category": "界面",
    "name": "设备端PNG截屏+压缩",
    "ok": true,
-   "detail": "PNG 2174B, base64 3024B (raw 307200B, 1/102), 0.11s"
+   "detail": "PNG 2275B, base64 3164B (raw 307200B, 1/97), 0.10s"
   },
   {
    "category": "界面",
    "name": "F1 algebra菜单",
    "ok": true,
-   "detail": "diff_px=2871, ESC复原=True"
+   "detail": "diff_px=2607, ESC复原=True"
   },
   {
    "category": "界面",
    "name": "F2 calculus菜单",
    "ok": true,
-   "detail": "diff_px=1955, ESC复原=True"
+   "detail": "diff_px=1915, ESC复原=True"
   },
   {
    "category": "界面",
    "name": "F3 plot菜单",
    "ok": true,
-   "detail": "diff_px=2996, ESC复原=True"
+   "detail": "diff_px=2844, ESC复原=True"
   },
   {
    "category": "界面",
    "name": "F4 chartab菜单",
    "ok": true,
-   "detail": "diff_px=6212, ESC复原=True"
+   "detail": "diff_px=3626, ESC复原=True"
   },
   {
    "category": "界面",
    "name": "F5 File菜单",
    "ok": true,
-   "detail": "diff_px=7206, ESC复原=True"
+   "detail": "diff_px=7040, ESC复原=True"
+  },
+  {
+   "category": "界面",
+   "name": "F5 菜单主题化与滚动(不遮底栏)",
+   "ok": true,
+   "detail": "highlight_rows=191..206(16) bar_same=True/True moved=8937"
   },
   {
    "category": "界面",
    "name": "Setup/Config 屏幕",
    "ok": true,
-   "detail": "diff_px=3787"
+   "detail": "diff_px=4835"
   },
   {
    "category": "界面",
    "name": "VARS 变量菜单",
    "ok": true,
-   "detail": "diff_px=9764"
+   "detail": "diff_px=7040"
   },
   {
    "category": "界面",
    "name": "MATH 命令目录",
    "ok": true,
-   "detail": "diff_px=7206"
+   "detail": "diff_px=7040"
   },
   {
    "category": "界面",
    "name": "CATALOG 全部命令",
    "ok": true,
-   "detail": "diff_px=7206"
+   "detail": "diff_px=7040"
   },
   {
    "category": "界面",
    "name": "矩阵模板",
    "ok": true,
-   "detail": "diff_px=9319"
+   "detail": "diff_px=9444"
   },
   {
    "category": "界面",
    "name": "绘图 plot(sin(x))",
    "ok": true,
-   "detail": "diff_px=8952, 绿色曲线像素=211, 颜色数=3"
+   "detail": "diff_px=1561, 绿色像素=577, 底部标签绿=182, 底栏绿=0, 底栏不变=True, 颜色数=9"
   },
   {
    "category": "界面",
    "name": "2D 数学编辑器/分式模板",
    "ok": true,
-   "detail": "diff_px=907"
+   "detail": "diff_px=920"
   },
   {
    "category": "界面",
    "name": "脚本编辑器 (PRGM)",
    "ok": true,
-   "detail": "diff_px=1347"
+   "detail": "diff_px=857"
   },
   {
    "category": "界面",
    "name": "保存会话+复位自动恢复",
    "ok": true,
-   "detail": "42=42, 历史区差异=139 px"
+   "detail": "42=42, 历史行差异=0 px"
+  },
+  {
+   "category": "数学输入",
+   "name": "2D 分式模板与主题底部栏",
+   "ok": true,
+   "detail": "diff=924 fraction_bar=True bar=[bg=(16, 24, 32) accent=(0, 0, 255) white=492 pink=0] eval_label_diff=73"
+  },
+  {
+   "category": "数学输入",
+   "name": "2D 分式输入(分母内 3/7, right 后 5/6)",
+   "ok": true,
+   "detail": "1/2+1/3 -> 3/7; 1/2→right +1/3 -> 5/6"
+  },
+  {
+   "category": "数学输入",
+   "name": "2D 乘除(right 离开分母)",
+   "ok": true,
+   "detail": "1/2→right *3 -> 3/2, 1/2→right /3 -> 1/6"
+  },
+  {
+   "category": "数学输入",
+   "name": "2D 幂输入 2^10",
+   "ok": true,
+   "detail": "2^10 -> 1024 (0.42s)"
+  },
+  {
+   "category": "数学输入",
+   "name": "2D 矩阵输入与多行历史",
+   "ok": true,
+   "detail": "matrix=[[1, 2],   [3, 4]] det=-2 text_blocks=6 diff=1090"
+  },
+  {
+   "category": "Studio",
+   "name": "启动器主屏",
+   "ok": true,
+   "detail": "selected_blue=True, colors=11"
+  },
+  {
+   "category": "Studio",
+   "name": "Files 打开与返回",
+   "ok": true,
+   "detail": "diff_px=16596, back_diff=0"
+  },
+  {
+   "category": "Studio",
+   "name": "Examples 列表与查看",
+   "ok": true,
+   "detail": "list_diff=17505, view_diff=11347, back_diff=0"
+  },
+  {
+   "category": "Studio",
+   "name": "Settings 主题切换与还原",
+   "ok": true,
+   "detail": "settings_diff=16559, dark=True, highcontrast=True, restore=True, back_diff=0"
+  },
+  {
+   "category": "Studio",
+   "name": "Reference 列表滚动选择",
+   "ok": true,
+   "detail": "ref_diff=16221, selected_visible=True, detail_diff=8326, back_diff=0"
+  },
+  {
+   "category": "Studio",
+   "name": "Reference F1 运行示例",
+   "ok": true,
+   "detail": "#KRES evalf(pi) 3.14159"
+  },
+  {
+   "category": "Studio",
+   "name": "退出 KhiCAS 返回启动器",
+   "ok": true,
+   "detail": "home_blue=True, diff_px=16946"
+  },
+  {
+   "category": "Studio",
+   "name": "会话跨重启持久化",
+   "ok": true,
+   "detail": "history_diff=0 px"
   },
   {
    "category": "上位机助手",
@@ -531,7 +615,7 @@
    "category": "上位机助手",
    "name": "2nd/alpha 二次功能映射",
    "ok": true,
-   "detail": "2nd+x²->sqrt(, 2nd+sin->asin(, 顶排 F1-F5/F6-F10/F11-F15"
+   "detail": "2nd+x^2->sqrt(, 2nd+sin->asin(, 顶排 F1-F5/F6-F10/F11-F15"
   },
   {
    "category": "上位机助手",
@@ -547,7 +631,7 @@
   },
   {
    "category": "上位机助手",
-   "name": "2nd+x² -> sqrt(9)=3",
+   "name": "2nd+x^2 -> sqrt(9)=3",
    "ok": true,
    "detail": "最近结果：sqrt(9) => 3"
   },
@@ -555,13 +639,7 @@
    "category": "上位机助手",
    "name": "助手截屏预览",
    "ok": true,
-   "detail": "PNG 2415B 0.11s"
-  },
-  {
-   "category": "上位机助手",
-   "name": "AnySearch 联网搜索",
-   "ok": true,
-   "detail": "exit=0, 返回 925 字符"
+   "detail": "PNG 2605B 0.11s"
   }
  ]
 }

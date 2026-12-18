@@ -235,7 +235,14 @@ void boot_GetTime(uint8_t *seconds, uint8_t *minutes, uint8_t *hours)
 
 void boot_SetTime(uint8_t seconds, uint8_t minutes, uint8_t hours)
 {
-	(void) seconds; (void) minutes; (void) hours;
+	time_t now = time(NULL);
+	struct tm t;
+
+	localtime_r(&now, &t);
+	if (seconds < 60) t.tm_sec = seconds;
+	if (minutes < 60) t.tm_min = minutes;
+	if (hours < 24) t.tm_hour = hours;
+	ce_time_set_epoch(mktime(&t));
 }
 
 void boot_GetDate(uint8_t *day, uint8_t *month, uint16_t *year)
@@ -251,7 +258,15 @@ void boot_GetDate(uint8_t *day, uint8_t *month, uint16_t *year)
 
 void boot_SetDate(uint8_t day, uint8_t month, uint16_t year)
 {
-	(void) day; (void) month; (void) year;
+	time_t now = time(NULL);
+	struct tm t;
+
+	localtime_r(&now, &t);
+	if (day >= 1 && day <= 31) t.tm_mday = day;
+	if (month >= 1 && month <= 12) t.tm_mon = month - 1;
+	if (year >= 2000 && year <= 2100) t.tm_year = year - 1900;
+	t.tm_isdst = -1;
+	ce_time_set_epoch(mktime(&t));
 }
 
 /* --- system info ---------------------------------------------------------- */
@@ -287,6 +302,7 @@ volatile uint8_t rtc_Months;
 volatile uint16_t rtc_Years;
 rtc_time_t rtc_Time;
 
+/* Called once a second by ce_time.c's tick task. */
 void ce_rtc_tick(void)
 {
 	time_t now = time(NULL);

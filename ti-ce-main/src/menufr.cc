@@ -16,6 +16,17 @@
 #endif
 using namespace std;
 
+#ifdef ESP32_PORT
+extern "C" {
+int ce_port_khicas_menu_available(void);
+int ce_port_khicas_menu_panel(int x,int y,int w,int h,const char *title);
+int ce_port_khicas_menu_row(int x,int y,int w,int h,const char *text,int selected,int check,int is_separator);
+int ce_port_khicas_menu_scrollbar(int x,int y,int w,int h,int total,int visible,int top);
+}
+#define KHICAS_MENU_BOTTOM 220
+#define KHICAS_MENU_ROW_H 17
+#endif
+
 void fix_f(int & key){
   if (key>=KEY_CTRL_F7 && key<=KEY_CTRL_F12)
     key -= 906;
@@ -34,6 +45,24 @@ int doMenu(Menu* menu, MenuItemIcon* icontable) { // returns code telling what u
     itemsStartY++;
     itemsHeight--;
   }
+#ifdef ESP32_PORT
+  const bool espMenuHook = (menu->type == MENUTYPE_NORMAL && icontable == nullptr && menu->pBaRtR == 0 && ce_port_khicas_menu_available());
+  const int espPanelX = fontwidth * (menu->startX - 2);
+  const int espPanelY = C10 * menu->startY + STATUS_AREA_PX;
+  const int espPanelW = fontwidth * (menu->width + 2) + ((menu->scrollbar && menu->scrollout) ? C6 : 0);
+  const int espTitleH = showtitle ? 18 : 0;
+  const int espBottomLimit = KHICAS_MENU_BOTTOM;
+  {
+    const int maxItems = espMenuHook
+      ? (KHICAS_MENU_BOTTOM - espPanelY - 6 - espTitleH) / KHICAS_MENU_ROW_H
+      : (KHICAS_MENU_BOTTOM - espPanelY - 4 - espTitleH) / C10;
+    if (maxItems >= 1 && itemsHeight > maxItems)
+      itemsHeight = maxItems;
+  }
+  const int espPanelH = espTitleH + itemsHeight * KHICAS_MENU_ROW_H + 6;
+#else
+  const int espBottomLimit = LCD_HEIGHT_PX - 8;
+#endif
   char keyword[5];
   keyword[0]=0;
   if(menu->selection > menu->scroll+(menu->numitems>itemsHeight ? itemsHeight : menu->numitems))
@@ -55,16 +84,50 @@ int doMenu(Menu* menu, MenuItemIcon* icontable) { // returns code telling what u
       menu->scroll = menu->selection -1;
     const bool fullRedraw = drawnScroll != menu->scroll;
     //if(menu->statusText != NULL) DefineStatusMessage(menu->statusText, 1, 0, 0);
+#ifdef ESP32_PORT
+    if (espMenuHook) { /* _p37.py: themed popup menu */
+      ce_port_khicas_menu_panel(espPanelX, espPanelY, espPanelW, espPanelH, showtitle ? menu->title : nullptr);
+      for (int curitem = menu->scroll; curitem < menu->numitems && curitem < menu->scroll + itemsHeight; curitem++) {
+        char menuitem[256] = "";
+        int cur = curitem + 1;
+        if (menu->numitems >= 100) {
+          strcpy(menuitem, "  ");
+          strncpy(menuitem + 2, menu->items[curitem].text, sizeof(menuitem) - 3);
+        } else if (menu->numitems < 10) {
+          menuitem[0] = '0' + cur;
+          menuitem[1] = ' ';
+          strncpy(menuitem + 2, menu->items[curitem].text, sizeof(menuitem) - 3);
+        } else {
+          menuitem[0] = cur >= 10 ? ('0' + (cur / 10)) : ' ';
+          menuitem[1] = '0' + (cur % 10);
+          menuitem[2] = ' ';
+          strncpy(menuitem + 3, menu->items[curitem].text, sizeof(menuitem) - 4);
+        }
+        int check = -1;
+        if (menu->items[curitem].type == MENUITEM_CHECKBOX)
+          check = menu->items[curitem].value == MENUITEM_VALUE_CHECKED ? 1 : 0;
+        int sep = menu->items[curitem].type == MENUITEM_SEPARATOR ? 1 : 0;
+        int rowY = espPanelY + espTitleH + 3 + (curitem - menu->scroll) * KHICAS_MENU_ROW_H;
+        ce_port_khicas_menu_row(espPanelX, rowY, espPanelW, KHICAS_MENU_ROW_H, menuitem,
+                                menu->selection == curitem + 1, check, sep);
+      }
+      if (menu->scrollbar)
+        ce_port_khicas_menu_scrollbar(espPanelX, espPanelY + espTitleH + 3, espPanelW,
+                                      itemsHeight * KHICAS_MENU_ROW_H, menu->numitems,
+                                      itemsHeight, menu->scroll);
+    } else
+#endif
+    {
     // Clear the area of the screen we are going to draw on
     if (fullRedraw && 0 == menu->pBaRtR){
-      const int x=fontwidth*(menu->startX-2), y=C10*(menu->miniMiniTitle ? itemsStartY:menu->startY)+STATUS_AREA_PX, w=fontwidth*(menu->width+2)+((menu->scrollbar && menu->scrollout)?C6:0), h=C10*menu->height-(menu->miniMiniTitle ? C10:0);
+      const int x=fontwidth*(menu->startX-2), y=C10*(menu->miniMiniTitle ? itemsStartY:menu->startY)+STATUS_AREA_PX, w=fontwidth*(menu->width+2)+((menu->scrollbar && menu->scrollout)?C6:0), h=C10*itemsHeight;
       //dbg_printf("menu clear area x=%i y=%i w=%i h=%i\n",x,y,w,h);
       int ybot=y+h;
-      const bool recadre=ybot>LCD_HEIGHT_PX-8;
-      drawRectangle(x,giacmax(y,STATUS_AREA_PX),w,recadre?h-(ybot-(LCD_HEIGHT_PX-8)):h, _WHITE);
+      const bool recadre=ybot>espBottomLimit;
+      drawRectangle(x,giacmax(y,STATUS_AREA_PX),w,recadre?h-(ybot-espBottomLimit):h, _WHITE);
       draw_line(x,y,x+w,y,_BLACK);
       if (recadre)
-        ybot=LCD_HEIGHT_PX-8;
+        ybot=espBottomLimit;
       else
         draw_line(x,ybot,x+w,ybot,_BLACK);
       draw_line(x,y,x,ybot,_BLACK);
@@ -167,6 +230,7 @@ int doMenu(Menu* menu, MenuItemIcon* icontable) { // returns code telling what u
       const int x=fontwidth*(menu->startX+menu->width-6);
       Printxy(x, textY+C10+1, "____", 0);
       Printxy(x, textY+C10+1, keyword, 0);
+    }
     }
     drawnSelection=menu->selection;
     drawnScroll=menu->scroll;

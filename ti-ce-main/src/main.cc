@@ -22,6 +22,12 @@
 #endif
 using namespace std;
 
+#if defined(ESP32_PORT)
+extern "C" int ce_khicas_boot_script(void); /* _p27.py */
+extern "C" void sync_screen(void); /* _p30.py */
+extern "C" void ce_fs_flush_all(void); /* _p31.py */
+#endif
+
 const int oom_reserve_size=8192;
 extern "C" {
   extern void * oom_reserve;
@@ -798,6 +804,9 @@ void save(const char * fname){
   //clear_abort();
   const string filename(remove_path(remove_extension(fname)));
   save_console_state_smem((filename+".xw").c_str()); 
+#ifdef ESP32_PORT
+  ce_fs_flush_all(); /* _p31.py: explicit save must reach FAT now */
+#endif
   if (edptr)
     check_leave(edptr);
 }
@@ -838,12 +847,12 @@ int restore_session(const char * fname){
   const string filename(remove_path(remove_extension(fname)));
   os_draw_string_medium_(0,9*C18,lang?"Tapez une touche.":"Press any key");
   if (load_console_state_smem((filename+".xw").c_str())){
-    int key; ck_getkey(&key);
+    /* ESP32 launcher already acknowledged the entry gesture; do not block on
+     * KhiCAS's own "Press any key" screen.  _p26.py */
     return 1;
   }
   else {
     statuslinemsg("");
-    int key; ck_getkey(&key);
     return 0;
   }
 }
@@ -1121,8 +1130,34 @@ int run_script(const char* filename) {
   string s;
   if (load_script(filename,s)<=0)
     return 0;
+#if defined(ESP32_PORT)
+  size_t flen = filename ? strlen(filename) : 0;
+  bool py = flen > 3 && strcmp(filename + flen - 3, ".py") == 0;
+  int ran = 0;
+  size_t len = s.size(), pos = 0;
+  while (pos < len) {
+    size_t end = pos;
+    while (end < len && s[end] != '\n') end++;
+    size_t a = pos, b = end;
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r')) a++;
+    while (b > a && (s[b-1] == ' ' || s[b-1] == '\t' || s[b-1] == '\r')) b--;
+    if (b > a) {
+      bool comment = py ? (s[a] == '#') : (s[a] == '/' && a + 1 < b && s[a+1] == '/');
+      if (!comment) {
+        string line = s.substr(a, b - a);
+        if (py && line[0] != '@')
+          line = string("@@") + line;
+        do_run(line.c_str());
+        ran++;
+      }
+    }
+    pos = end < len ? end + 1 : len;
+  }
+  return ran ? 1 : 0; /* _p29.py */
+#else
   do_run(s.c_str());
   return 1;
+#endif
 }
 
 void load_khicas_vars(const char * BUF){
@@ -1268,6 +1303,13 @@ int main1(){
   //{int K; ck_getkey(&K); sdk_end(); return 0;}
   Console_Disp(1);
   init_locale();
+#if defined(ESP32_PORT)
+  /* Launcher may have requested an example/script; run it before the prompt. */
+  if (ce_khicas_boot_script()) {
+    Console_Disp(1);
+    sync_screen();
+  } /* _p30.py */
+#endif
   // { statuslinemsg("after console init"); int key; GetKey(&key); }
   //do_confirm("ready");
   //Bkey_SetAllFlags(0x80); // disable catalog syscall 0x0EA1 on the Prizm
@@ -1463,4 +1505,3 @@ int kbd_convert(int r,int c){
   }
   return 0;
 }
-

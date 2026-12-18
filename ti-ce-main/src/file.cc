@@ -8,6 +8,7 @@
 #include <ti/vars.h>
 #include <cstring>
 using namespace std;
+extern "C" void ce_fs_flush_all(void); /* _p31.py */
 constexpr const int xwaspy_shift=33; // must be between 32 and 63, reflect in xcas.js and History.cc
 
 string filename_script(const char * filename){
@@ -18,7 +19,9 @@ string filename_script(const char * filename){
 }  
 
 bool save_script(const char * filename,const string & s){
-  return write_file(filename_script(filename).c_str(),s.c_str());
+  bool ok=write_file(filename_script(filename).c_str(),s.c_str());
+  ce_fs_flush_all(); /* _p31.py: persist saved scripts immediately */
+  return ok;
 }
 
 int load_script(const char * filename,std::string & s){

@@ -21,6 +21,10 @@ void SetQuitHandler( void (*f)(void)){}
 
 #define LONG_MAX ((long)(~0UL>>1))
 #define LONG_MIN (~LONG_MAX)
+#ifdef ESP32_PORT
+/* ce_port forwards the legend to the themed Studio bottom bar. */
+extern int ce_port_khicas_menubar(const char * s); /* _p32.py */
+#endif
 
 extern int clip_ymin;
 int clip_ymin=0;
@@ -155,8 +159,9 @@ void dbgprint(int i){
 #endif
 
 #ifdef ESP32_PORT
-/* ce_input.c: the next KhiCAS key code from the serial line, 0 when idle. */
+/* ce_input.c: next KhiCAS key code from the serial line, -1 when idle. */
 extern int ce_input_key(void);
+extern int ce_screen_idle_joff(void);
 #endif
 
 int getkey(int allow_suspend){
@@ -164,6 +169,9 @@ int getkey(int allow_suspend){
   display_time();//statusline(0);
   for (;;){
     int i=0,j=0,joff=10000;
+#ifdef ESP32_PORT
+    joff=ce_screen_idle_joff(); /* CE UI sleep timeout; 0 = never. _p26.py */
+#endif
     for (;!i;j++){
 #if 1
       if (kb_On || j==joff
@@ -195,7 +203,7 @@ int getkey(int allow_suspend){
        * (~42 ms); getkey() already synced on entry, and the screen only waits
        * for the key while the clock text is refreshed once a minute (flushed
        * by the next redraw). _p22.py */
-      { int pk=ce_input_key(); if (pk) return pk; }
+      { int pk=ce_input_key(); if (pk>=0) return pk; } /* _p28.py: left=0 */
 #endif
       if (j<joff){
         if ((j&0x3ff)==0x3ff)
@@ -816,6 +824,12 @@ int os_draw_string_medium(int x,int y,int c,int bg,const char * s,int fake){
 }
 
 int os_draw_string_small(int x,int y,int c,int bg,const char * s,int fake){
+#ifdef ESP32_PORT
+  /* C58 + MINI_REV is the bottom softkey legend (pink 8 px strip).
+     Let the ESP32 UI draw its themed bar instead. */
+  if (y==C58 && bg==COLOR_SELECTED && ce_port_khicas_menubar(s))
+    return x+5*(int)strlen(s); /* _p32.py */
+#endif
   y+=STATUS_AREA_PX;
   if (!fake)
     vGL_putString(x,y,s,convertcolor(c),convertcolor(bg),8);
