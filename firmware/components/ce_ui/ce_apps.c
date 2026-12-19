@@ -106,12 +106,12 @@ static int draw_wrapped(int x, int y, int cols, int line_h, int fg, int bg,
 /* Home                                                                      */
 /* ------------------------------------------------------------------------- */
 
-enum { APP_CALC, APP_FILES, APP_EXAMPLES, APP_REFERENCE, APP_SETTINGS,
-       APP_THEME, APP_SYSTEM, APP_HELP, APP_GRAPHEST, APP_DATA, APP_COUNT };
+enum { APP_CALC, APP_GRAPHEST, APP_DATA, APP_FILES, APP_EXAMPLES,
+       APP_REFERENCE, APP_SETTINGS, APP_SYSTEM, APP_HELP, APP_COUNT };
 
 static const char *k_app_names[APP_COUNT] = {
-	"Calculator", "Files", "Examples", "Reference",
-	"Settings", "Themes", "System", "Help", "Graphest", "Data"
+	"Calculator", "Graphest", "Data", "Files",
+	"Examples", "Reference", "Settings", "System", "Help"
 };
 
 static int app_accent(int app)
@@ -122,7 +122,6 @@ static int app_accent(int app)
 	case APP_EXAMPLES: return C_GREEN;
 	case APP_REFERENCE: return C_ORANGE;
 	case APP_SETTINGS: return C_MUTED;
-	case APP_THEME: return C_YELLOW;
 	case APP_SYSTEM: return C_RED;
 	case APP_GRAPHEST: return C_CYAN;
 	case APP_DATA: return C_ORANGE;
@@ -175,16 +174,6 @@ static void icon_settings(int cx, int cy, int c, int a)
 	ui_circle(cx, cy, 4, a, true);
 }
 
-static void icon_themes(int cx, int cy, int c, int a)
-{
-	ui_circle(cx, cy, 13, c, false);
-	for (int y = -12; y <= 12; y++) {
-		for (int x = 0; x <= 12; x++) {
-			if (x * x + y * y <= 144) ui_px(cx + x, cy + y, a);
-		}
-	}
-}
-
 static void icon_system(int cx, int cy, int c, int a)
 {
 	ui_fill_round_rect(cx - 11, cy - 11, 22, 22, 3, c);
@@ -231,7 +220,6 @@ static void draw_app_icon(int app, int cx, int cy, int fg, int accent)
 	case APP_EXAMPLES: icon_examples(cx, cy, fg, accent); break;
 	case APP_REFERENCE: icon_reference(cx, cy, fg, accent); break;
 	case APP_SETTINGS: icon_settings(cx, cy, fg, accent); break;
-	case APP_THEME: icon_themes(cx, cy, fg, accent); break;
 	case APP_SYSTEM: icon_system(cx, cy, fg, accent); break;
 	case APP_GRAPHEST: icon_graphest(cx, cy, fg, accent); break;
 	case APP_DATA: icon_data(cx, cy, fg, accent); break;
@@ -261,7 +249,6 @@ static void greeting_str(char *buf, size_t cap)
 }
 
 static int s_home_sel;
-static int s_home_page;
 
 static void home_draw(void)
 {
@@ -277,14 +264,9 @@ static void home_draw(void)
 	ui_text_right(310, 43, 1, C_MUTED, C_BG, date);
 	ui_fill_rect(10, 57, 36, 2, C_BLUE);
 
-	int first = s_home_page * 9;
-	char pagebuf[20];
-	snprintf(pagebuf, sizeof pagebuf, "%d/%d %s", s_home_page + 1, (APP_COUNT + 8) / 9,
-	         s_home_page == 0 ? "PgDn" : "PgUp");
-	ui_text(160, 41, 1, C_MUTED, C_BG, pagebuf);
-	for (int slot = 0; slot < 9; slot++) {
-		int i = first + slot;
-		if (i >= APP_COUNT) break;
+	/* p48: all nine primary apps fit on one 3x3 page. Theme is a row in Settings. */
+	for (int slot = 0; slot < APP_COUNT; slot++) {
+		int i = slot;
 		int col = slot % 3, row = slot / 3;
 		int x = 10 + col * 102, y = 60 + row * 49;
 		int w = 96, h = 46;
@@ -312,16 +294,14 @@ static bool home_run(void)
 		ce_screen_flush();
 		int k = ui_wait_key_clock(1000);
 		if (k < 0) continue;
-		else if (k == KEY_CTRL_PAGEDOWN && s_home_page == 0) { s_home_page = 1; s_home_sel = 9; }
-		else if (k == KEY_CTRL_PAGEUP && s_home_page > 0) { s_home_page = 0; s_home_sel = 0; }
 		else if (k == KEY_CTRL_LEFT || k == KEY_CTRL_RIGHT || k == KEY_CTRL_UP || k == KEY_CTRL_DOWN) {
-			int first = s_home_page * 9; int n = APP_COUNT - first; if (n > 9) n = 9;
-			int slot = s_home_sel - first; int col = slot % 3, row = slot / 3, rows = (n + 2) / 3;
+			int n = APP_COUNT;
+			int slot = s_home_sel; int col = slot % 3, row = slot / 3, rows = (n + 2) / 3;
 			if (k == KEY_CTRL_LEFT) col = (col + 2) % 3;
 			else if (k == KEY_CTRL_RIGHT) col = (col + 1) % 3;
 			else if (k == KEY_CTRL_UP) row = (row + rows - 1) % rows;
 			else row = (row + 1) % rows;
-			int ns = row * 3 + col; if (ns >= n) ns = n - 1; s_home_sel = first + ns;
+			int ns = row * 3 + col; if (ns >= n) ns = n - 1; s_home_sel = ns;
 		}
 		else if (key_enter(k) || k == KEY_CTRL_F1) {
 			if (key_enter(k)) {
@@ -331,7 +311,6 @@ static bool home_run(void)
 				case APP_EXAMPLES: examples_run(); break;
 				case APP_REFERENCE: if (reference_run()) return true; break;
 				case APP_SETTINGS: settings_run(); break;
-				case APP_THEME: ce_ui_set_theme((ce_ui_theme() + 1) % CE_THEME_COUNT); break;
 				case APP_SYSTEM: system_run(); break;
 				case APP_HELP: help_run(); break;
 				case APP_GRAPHEST: graphest_run(); break;
@@ -1207,7 +1186,7 @@ static const char k_help_text[] =
 	"Date & time: 5 fields, Left/Right select, Up/Down edit.\n"
 	"Status bar: overlay on KhiCAS screens (clock + battery).\n"
 	"Clock: 24-hour or 12-hour display.\n"
-	"Examples: restore the 11 built-in example scripts.\n\n"
+	"Examples: restore the 15 built-in example scripts.\n\n"
 	"EXAMPLES & SCRIPTS\n"
 	"The Examples app runs a script inside KhiCAS.\n"
 	"Scripts are stored as KhiCAS AppVars in /storage.\n"

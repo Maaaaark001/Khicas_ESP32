@@ -1767,8 +1767,10 @@ namespace giac {
       vecteur vattribut;
       if (attribut.type==_VECT)
 	vattribut=gen2vecteur(attribut);
-      for (unsigned j=0;j<s;++color,++j)
-	vattribut.push_back(color*4096);
+      // p48: distinct, stable colours for every trace in plot([f1,f2,...]).
+      static const int trace_colors[]={0x001F,0xF800,0x07E0,0xF81F,0xFD20,0x07FF,0x881F,0x8400};
+      for (unsigned j=vattribut.size();j<s;++j)
+	vattribut.push_back(trace_colors[j%(sizeof(trace_colors)/sizeof(trace_colors[0]))]);
       vecteur res;
       for (unsigned i=0;i<s;++i){
 	vecteur cur_attributs(1,vattribut[i]);

@@ -18,6 +18,7 @@
 
 #include "kdisplay.h"
 #include "kplot3d.h"
+#include "kp48.h"
 #include <algorithm>
 #include <vector>
 #include "menuGUI.h"
@@ -1404,10 +1405,135 @@ static bool plot3d_payload(const giac::gen & ge,giac::gen & payload){
   payload=p; return true;
 }
 
+#ifdef WITH_PLOT
+static bool p48_marker_payload(const giac::gen & ge,giac::gen & payload){
+  if (!ge.is_symb_of_sommet(giac::at_pnt)) return false;
+  const giac::gen & f=ge._SYMBptr->feuille; if (f.type!=giac::_VECT||!f._VECTptr||f._VECTptr->empty()) return false;
+  const giac::gen & p=(*f._VECTptr)[0]; if (p.type!=giac::_VECT||!p._VECTptr||p._VECTptr->empty()) return false;
+  const giac::gen & m=(*p._VECTptr)[0]; if (m.type!=giac::_STRNG||m.subtype!=0) return false;
+  std::string s=m.print(0); if (s.find("__heatmap__")==std::string::npos && s.find("__tableplot__")==std::string::npos) return false;
+  payload=p; return true;
+}
+static inline int p48_rgb565(int r,int g,int b){ if(r<0)r=0; if(r>255)r=255; if(g<0)g=0; if(g>255)g=255; if(b<0)b=0; if(b>255)b=255; return ((r*31/255)<<11)|((g*63/255)<<5)|(b*31/255); }
+static inline void p48_px(int x,int y,int c){ if(x>=0&&x<LCD_WIDTH_PX&&y>=STATUS_AREA_PX&&y<STATUS_AREA_PX+KHICAS_PLOT_HEIGHT) os_set_pixel(x,y,c); }
+static void p48_line(int x0,int y0,int x1,int y1,int c){ int dx=x1-x0,dy=y1-y0; if(dx<0)dx=-dx; if(dy<0)dy=-dy; int sx=x0<x1?1:-1,sy=y0<y1?1:-1,err=dx-dy; for(int guard=0;guard<3000;++guard){ p48_px(x0,y0,c); if(x0==x1&&y0==y1)break; int e2=2*err; if(e2>-dy){err-=dy;x0+=sx;} if(e2<dx){err+=dx;y0+=sy;} } }
+static void p48_fillrect(int x0,int y0,int x1,int y1,int c){ if(x0<0)x0=0; if(x1>=LCD_WIDTH_PX)x1=LCD_WIDTH_PX-1; if(y0<STATUS_AREA_PX)y0=STATUS_AREA_PX; if(y1>=STATUS_AREA_PX+KHICAS_PLOT_HEIGHT)y1=STATUS_AREA_PX+KHICAS_PLOT_HEIGHT-1; for(int y=y0;y<=y1;++y) for(int x=x0;x<=x1;++x) os_set_pixel(x,y,c); }
+static bool p48_stored_double(const giac::gen & g,double & d){ if(g.type==giac::_INT_){d=g.val;return true;} if(g.type==giac::_DOUBLE_){d=g._DOUBLE_val;return std::isfinite(d);} return false; }
+static std::string p48_tag_string(const giac::gen & g){ std::string s=g.print(0); if(s.size()>=2&&s.front()=='"'&&s.back()=='"') s=s.substr(1,s.size()-2); return s; }
+static double p48_nice(double range,int target){ double raw=range/(target>0?target:1); double p=std::pow(10.0,std::floor(std::log10(raw))); double m=raw/p; double k=m<1.5?1.0:(m<3.0?2.0:(m<7.0?5.0:10.0)); return k*p; }
+static void p48_fmt_num(char *b,size_t n,double v){ if(std::fabs(v)<1e-12) std::snprintf(b,n,"0"); else std::snprintf(b,n,"%.4g",v); }
+static const int p48_trace_rgb[]={0x001F,0xF800,0x07E0,0xF81F,0xFD20,0x07FF,0x881F,0x8400};
+
+static void p48_draw_ticks_x(double lo,double hi,int left,int right,int bottom){
+  double step=p48_nice(hi-lo,5); char lb[24];
+  for(double v=std::ceil(lo/step-1e-9)*step; v<=hi+1e-9*step; v+=step){
+    int px=(int)std::lround(left+(v-lo)/(hi-lo)*(right-left)); if(px<left-1||px>right+1) continue;
+    p48_line(px,bottom,px,bottom+3,0x0000); p48_fmt_num(lb,sizeof(lb),v); int tw=(int)std::strlen(lb)*6; int tx=px-tw/2; if(tx<0)tx=0; if(tx+tw>LCD_WIDTH_PX-1)tx=LCD_WIDTH_PX-1-tw;
+    os_draw_string_small(tx,bottom+2-STATUS_AREA_PX,0x0000,0xFFFF,lb,false);
+  }
+}
+static void p48_draw_ticks_y(double lo,double hi,int left,int top,int bottom){
+  if(!(hi>lo)) return; double step=p48_nice(hi-lo,4); char lb[24];
+  for(double v=std::ceil(lo/step-1e-9)*step; v<=hi+1e-9*step; v+=step){
+    int py=(int)std::lround(bottom-(v-lo)/(hi-lo)*(bottom-top)); if(py<top-1||py>bottom+1) continue;
+    p48_line(left-3,py,left,py,0x0000); p48_fmt_num(lb,sizeof(lb),v); int tw=(int)std::strlen(lb)*6; int tx=left-5-tw; if(tx<0)tx=0;
+    int ty=py-6; if(ty<STATUS_AREA_PX+1)ty=STATUS_AREA_PX+1; if(ty+12>bottom)ty=bottom-8;
+    os_draw_string_small(tx,ty-STATUS_AREA_PX,0x0000,0xFFFF,lb,false);
+  }
+}
+
+static void p48_display_table(const giac::gen & payload,char ** thumb){
+  const vecteur & v=*payload._VECTptr; if(v.size()<5) return;
+  double dnr,dnt; if(!p48_stored_double(v[1],dnr)||!p48_stored_double(v[2],dnt)) return;
+  int nr=(int)std::lround(dnr), nt=(int)std::lround(dnt);
+  if(nr<2||nt<1||std::fabs(dnr-nr)>1e-9||std::fabs(dnt-nt)>1e-9||int(v.size())!=3+nr*(1+nt)) return;
+  double xmin=1e300,xmax=-1e300,ymin=1e300,ymax=-1e300; bool first=true;
+  for(int i=0;i<nr;++i){ double x; if(!p48_stored_double(v[3+i],x)) continue; if(first){xmin=xmax=x;first=false;} else {if(x<xmin)xmin=x;if(x>xmax)xmax=x;} }
+  for(int k=0;k<nt;++k) for(int i=0;i<nr;++i){ double y; if(p48_stored_double(v[3+nr+k*nr+i],y)){ if(y<ymin)ymin=y; if(y>ymax)ymax=y; } }
+  if(first||ymin>ymax) return; if(!(xmax>xmin)){xmin-=1;xmax+=1;} if(!(ymax>ymin)){ymin-=1;ymax+=1;}
+  const int left=36,right=314,top=36,bottom=203; bool show_points=true,show_traces=true; char notice[48]; notice[0]=0;
+  for(;;){
+    drawRectangle(0,STATUS_AREA_PX,LCD_WIDTH_PX,LCD_HEIGHT_PX-STATUS_AREA_PX,COLOR_WHITE);
+    for(int gy=top;gy<=bottom;gy+=28) p48_line(left,gy,right,gy,0xDEFB);
+    for(int gx=left;gx<=right;gx+=46) p48_line(gx,top,gx,bottom,0xDEFB);
+    p48_line(left,top,right,top,0xA514); p48_line(left,bottom,right,bottom,0xA514); p48_line(left,top,left,bottom,0xA514); p48_line(right,top,right,bottom,0xA514);
+    for(int k=0;k<nt;++k){ int col=p48_trace_rgb[k%8]; int px=0,py=0; bool have=false;
+      for(int i=0;i<nr;++i){ double x,y; if(!p48_stored_double(v[3+i],x)){have=false;continue;} if(!p48_stored_double(v[3+nr+k*nr+i],y)){have=false;continue;}
+        int ix=(int)std::lround(left+(x-xmin)/(xmax-xmin)*(right-left)); int iy=(int)std::lround(bottom-(y-ymin)/(ymax-ymin)*(bottom-top)); if(ix<left)ix=left;if(ix>right)ix=right;if(iy<top)iy=top;if(iy>bottom)iy=bottom;
+        if(show_traces && have) p48_line(px,py,ix,iy,col); if(show_points&&ix>=left&&ix<=right&&iy>=top&&iy<=bottom){ p48_px(ix,iy,col); p48_px(ix+1,iy,col); p48_px(ix,iy+1,col); } px=ix;py=iy;have=true;
+      }
+    }
+    p48_draw_ticks_x(xmin,xmax,left,right,bottom); p48_draw_ticks_y(ymin,ymax,left,top,bottom);
+    os_draw_string_small(left+2,top+2-STATUS_AREA_PX,0x0000,0xFFFF,"y",false); os_draw_string_small(right-8,top+2-STATUS_AREA_PX,0x0000,0xFFFF,"x",false);
+    char hud[96]; if(notice[0]) std::snprintf(hud,sizeof(hud),"%s",notice); else std::snprintf(hud,sizeof(hud),"tableplot %d rows | %d trace%s",nr,nt,nt==1?"":"s");
+    os_draw_string_small(3,2,0x0000,0xFFFF,hud,false);
+    os_draw_string_small(0,C58,COLOR_BLACK,COLOR_SELECTED,"Points||||Exit",false);
+    sync_screen(); int key; ck_getkey(&key); while(key==KEY_CTRL_SHIFT||key==KEY_CTRL_ALPHA){statusflags();ck_getkey(&key);}
+    if(key==KEY_CTRL_EXIT||key==KEY_CTRL_QUIT||key==KEY_CTRL_AC||key==KEY_CTRL_MENU||key==KEY_CTRL_F5) break; notice[0]=0;
+    if(key==KEY_CTRL_F1){ show_points=!show_points; continue; }
+    if(key==KEY_CHAR_STORE){ unsigned bytes=0; int rc=ce_screen_export_png("/storage/tableplot.png",&bytes); if(rc>0) std::snprintf(notice,sizeof(notice),"Saved tableplot.png (%u B)",bytes); else std::snprintf(notice,sizeof(notice),"Save failed"); continue; }
+  }
+  if(thumb) *thumb=mi_thumb_capture();
+}
+
+static void p48_display_heatmap(const giac::gen & payload,char ** thumb){
+  const vecteur & v=*payload._VECTptr; if(v.size()<11) return;
+  double dnx,dny,dcmap; double vals[9];
+  if(!p48_stored_double(v[1],dnx)||!p48_stored_double(v[2],dny)||!p48_stored_double(v[3],dcmap)) return;
+  int nx=(int)std::lround(dnx),ny=(int)std::lround(dny),cmap=(int)std::lround(dcmap);
+  if(std::fabs(dnx-nx)>1e-9||std::fabs(dny-ny)>1e-9||std::fabs(dcmap-cmap)>1e-9) return;
+  if(nx<2||ny<2||nx>121||ny>121||int(v.size())!=10+nx*ny) return; for(int k=0;k<9;++k) if(!p48_stored_double(v[4+k],vals[k])) return;
+  if(cmap<0||cmap>=giac::KP48_CMAP_COUNT) cmap=0; double xmin=vals[2],xmax=vals[3],ymin=vals[4],ymax=vals[5],zmin=vals[6],zmax=vals[7];
+  const int left=32,right=264,top=36,bottom=203; char notice[64]; notice[0]=0; const giac::gen * vv=&v[10];
+  auto sample=[&](int i,int j,double & out)->bool{ int ii=i<0?0:(i>=nx?nx-1:i),j2=j<0?0:(j>=ny?ny-1:j); return p48_stored_double(vv[j2*nx+ii],out); };
+  for(;;){
+    drawRectangle(0,STATUS_AREA_PX,LCD_WIDTH_PX,LCD_HEIGHT_PX-STATUS_AREA_PX,COLOR_WHITE);
+    for(int y=top;y<=bottom;++y){ double fy=double(bottom-y)/double(bottom-top)*double(ny-1); int j0=(int)std::floor(fy); double wy=fy-j0;
+      for(int x=left;x<=right;++x){ double fx=double(x-left)/double(right-left)*double(nx-1); int i0=(int)std::floor(fx); double wx=fx-i0; double a,b,c,d;
+        bool ok=sample(i0,j0,a)&&sample(i0+1,j0,b)&&sample(i0,j0+1,c)&&sample(i0+1,j0+1,d); int col;
+        if(!ok) col=0xC618; else { double val=(a*(1-wx)+b*wx)*(1-wy)+(c*(1-wx)+d*wx)*wy; double nr,ng,nb; giac::kp48_colormap_rgb(cmap,(val-zmin)/(zmax-zmin),nr,ng,nb); col=p48_rgb565((int)(nr+0.5),(int)(ng+0.5),(int)(nb+0.5)); }
+        os_set_pixel(x,y,col);
+      }
+    }
+    p48_line(left,top,right,top,0x0000); p48_line(left,bottom,right,bottom,0x0000); p48_line(left,top,left,bottom,0x0000); p48_line(right,top,right,bottom,0x0000);
+    p48_draw_ticks_x(xmin,xmax,left,right,bottom); p48_draw_ticks_y(ymin,ymax,left,top,bottom);
+    { int bx0=300,bx1=309,by0=44,by1=176; for(int y=by0;y<=by1;++y){ double t=double(by1-y)/double(by1-by0); double r,g,b; giac::kp48_colormap_rgb(cmap,t,r,g,b); int col=p48_rgb565((int)(r+0.5),(int)(g+0.5),(int)(b+0.5)); p48_line(bx0,y,bx1,y,col); }
+      p48_line(bx0-1,by0-1,bx1+1,by0-1,0x0000); p48_line(bx0-1,by1+1,bx1+1,by1+1,0x0000); p48_line(bx0-1,by0-1,bx0-1,by1+1,0x0000); p48_line(bx1+1,by0-1,bx1+1,by1+1,0x0000);
+      char tb[24]; for(int k=0;k<5;++k){ double val=zmin+(zmax-zmin)*double(k)/4.0; int ty=by1-(by1-by0)*k/4; p48_line(bx0-4,ty,bx0-2,ty,0x0000); p48_fmt_num(tb,sizeof(tb),val); int tw=(int)std::strlen(tb)*6; int tx=bx0-6-tw; if(tx<right+2) tx=right+2; if(tx<0)tx=0; int ly=ty-6; if(ly<30)ly=30; if(ly>210)ly=210; os_draw_string_small(tx,ly-STATUS_AREA_PX,0x0000,0xFFFF,tb,false); }
+    }
+    os_draw_string_small(left+2,top+2-STATUS_AREA_PX,0x0000,0xFFFF,"y",false); os_draw_string_small(right-9,top+2-STATUS_AREA_PX,0x0000,0xFFFF,"x",false);
+    char hud[96]; if(notice[0]) std::snprintf(hud,sizeof(hud),"%s",notice); else std::snprintf(hud,sizeof(hud),"heatmap %s | z %.3g..%.3g",giac::kp48_colormap_name(cmap),zmin,zmax);
+    os_draw_string_small(3,2,0x0000,0xFFFF,hud,false); os_draw_string_small(3,11,0x0000,0xFFFF,"STO> PNG | F1 palette",false);
+    os_draw_string_small(0,C58,COLOR_BLACK,COLOR_SELECTED,"Palette||||Exit",false);
+    sync_screen(); int key; ck_getkey(&key); while(key==KEY_CTRL_SHIFT||key==KEY_CTRL_ALPHA){statusflags();ck_getkey(&key);}
+    if(key==KEY_CTRL_EXIT||key==KEY_CTRL_QUIT||key==KEY_CTRL_AC||key==KEY_CTRL_MENU||key==KEY_CTRL_F5) break; notice[0]=0;
+    if(key==KEY_CTRL_F1){ cmap=(cmap+1)%giac::KP48_CMAP_COUNT; continue; }
+    if(key==KEY_CHAR_STORE){ unsigned bytes=0; int rc=ce_screen_export_png("/storage/heatmap.png",&bytes); if(rc>0) std::snprintf(notice,sizeof(notice),"Saved heatmap.png (%u B)",bytes); else std::snprintf(notice,sizeof(notice),"Save failed"); continue; }
+  }
+  if(thumb) *thumb=mi_thumb_capture();
+}
+#endif
+#ifdef ESP32_PORT
+static void p48_draw_trace_hud(xcas::Graph2d & gr){
+  if (!gr.tracemode || gr.tracemode_add.empty()) return;
+  char hud[96]; std::snprintf(hud,sizeof(hud),"%s",gr.tracemode_add.c_str());
+  // p48: only cover the readout, not the full width; otherwise the white strip hides most x tick labels.
+  int hudw=5*(int)strlen(hud)+8;
+  if (hudw>LCD_WIDTH_PX) hudw=LCD_WIDTH_PX;
+  drawRectangle(0,STATUS_AREA_PX+KHICAS_PLOT_HEIGHT-19,hudw,13,COLOR_WHITE);
+  os_draw_string_small(3,KHICAS_PLOT_HEIGHT-18,COLOR_BLACK,COLOR_WHITE,hud,false);
+}
+#endif
 void displaygraph(const giac::gen & ge,char ** thumb){
   // graph display
   //if (aborttimer > 0) { Timer_Stop(aborttimer); Timer_Deinstall(aborttimer);}
   giac::gen p3payload;
+  giac::gen p48payload;
+  if (p48_marker_payload(ge,p48payload)){
+    std::string p48tag=p48_tag_string((*p48payload._VECTptr)[0]);
+    if (p48tag=="__heatmap__") p48_display_heatmap(p48payload,thumb); else p48_display_table(p48payload,thumb);
+    return;
+  }
   if (plot3d_payload(ge,p3payload)){
     displaygraph3d(p3payload,thumb);
     return;
@@ -1484,6 +1610,9 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     statuslinemsg("");
     gr.draw_decorations();
     display_time();
+#ifdef ESP32_PORT
+    p48_draw_trace_hud(gr);
+#endif
     ck_getkey(&key);
     while (key==KEY_CTRL_SHIFT || key==KEY_CTRL_ALPHA){
       statusflags();
@@ -1764,7 +1893,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
       if (gr.tracemode && !alph){
 	--gr.tracemode_n;
 	gr.tracemode_set();
-        fullredraw=false;
+        fullredraw=true;
 	continue;
       }
       gr.up((gr.window_ymax-gr.window_ymin)/5);
@@ -1774,7 +1903,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
       if (gr.tracemode && !alph){
 	++gr.tracemode_n;
 	gr.tracemode_set();
-        fullredraw=false;
+        fullredraw=true;
 	continue;
       }
       gr.down((gr.window_ymax-gr.window_ymin)/5);
@@ -1787,7 +1916,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
 	else
 	  --gr.tracemode_i;
 	gr.tracemode_set();
-        fullredraw=false;
+        fullredraw=true;
 	continue;
       }
       gr.left((gr.window_xmax-gr.window_xmin)/5);
@@ -1799,7 +1928,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
 	else
 	  ++gr.tracemode_i;
 	gr.tracemode_set();
-        fullredraw=false;
+        fullredraw=true;
 	continue;
       }
       gr.right((gr.window_xmax-gr.window_xmin)/5);
@@ -5354,6 +5483,44 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     int j=current_j+STATUS_AREA_PX;
     fl_line(current_i-taille,j,current_i+taille,j,COLOR_BLACK);
     fl_line(current_i,j-taille,current_i,j+taille,COLOR_BLACK);
+    // p48: labels and zero-axis ticks must be drawn after fltk_draw(tracemode_disp),
+    // which repaints the crosshair area and would otherwise erase the new labels.
+    if (show_axes){
+      // _p48b: axis names follow the real zero axes instead of sitting in viewport corners.
+      // x is placed just below the right end of green horizontal y=0; y sits beside
+      // the top of red vertical x=0. If an axis is off-screen, use a safe in-plot fallback.
+      double I0,J0; bool origin_valid=findij(gen(0.0),x_scale,y_scale,I0,J0,contextptr);
+      int i_0=origin_valid?round(I0):0,j_0=origin_valid?round(J0):0;
+      int hp=LCD_WIDTH_PX,vp=KHICAS_PLOT_HEIGHT;
+      bool xaxis_vis=origin_valid && window_ymin<=0 && window_ymax>=0 && j_0>=0 && j_0<=vp;
+      bool yaxis_vis=origin_valid && window_xmin<=0 && window_xmax>=0 && i_0>=0 && i_0<=hp;
+      if (xaxis_vis){
+        double xr=window_xmax-window_xmin, xs=std::pow(10.0,std::floor(std::log10(xr/5.0))), xm=xr/(5.0*xs);
+        if(xm>=5.0) xs*=5.0; else if(xm>=2.0) xs*=2.0;
+        for (double d=std::ceil(window_xmin/xs-1e-9)*xs; d<=window_xmax+1e-9*xs; d+=xs){ int px=int((d-window_xmin)*x_scale);
+          if (px>1 && px<hp-1) for (int q=-2;q<=2;++q) os_set_pixel(px,STATUS_AREA_PX+j_0+q,COLOR_BLACK); }
+      }
+      if (yaxis_vis){
+        double yr=window_ymax-window_ymin, ys=std::pow(10.0,std::floor(std::log10(yr/4.0))), ym=yr/(4.0*ys);
+        if(ym>=5.0) ys*=5.0; else if(ym>=2.0) ys*=2.0;
+        for (double d=std::ceil(window_ymin/ys-1e-9)*ys; d<=window_ymax+1e-9*ys; d+=ys){ int py=int((window_ymax-d)*y_scale);
+          if (py>1 && py<vp-1) for (int q=-2;q<=2;++q) os_set_pixel(i_0+q,STATUS_AREA_PX+py,COLOR_BLACK); }
+      }
+      // Keep names left of the right-edge y tick column and above bottom ticks/HUD.
+      int xx=LCD_WIDTH_PX-40, xy=192;
+      if (xaxis_vis){
+        int ay=STATUS_AREA_PX+j_0;
+        if (ay+4<=192) xy=ay+4;
+        else if (ay-11>=STATUS_AREA_PX+2) xy=ay-11;
+      }
+      int yx=4, yy=STATUS_AREA_PX+2;
+      if (yaxis_vis){
+        if (i_0+4+5<=LCD_WIDTH_PX-32) yx=i_0+4;
+        else if (i_0-9>=2) yx=i_0-9;
+      }
+      os_draw_string_small(xx,xy-STATUS_AREA_PX,COLOR_BLACK,COLOR_WHITE,"x",false);
+      os_draw_string_small(yx,yy-STATUS_AREA_PX,COLOR_BLACK,COLOR_WHITE,"y",false);
+    }
   }
 
   // return a vector of values with simple decimal representation
@@ -5497,6 +5664,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     
     // draw
     fltk_draw(*this,g,x_scale,y_scale,clip_x,clip_y,clip_w,clip_h);
+
     clip_ymin=save_clip_ymin;
     //draw_decorations(); // done in displaygraph in order to have fast trace mode
   }
@@ -5700,32 +5868,6 @@ void displaygraph(const giac::gen & ge,char ** thumb){
           }
         }
       }
-      if (show_axes){
-        const float E=1.0f; float p[2];
-        proj(E,-E,-E,p[0],p[1]);
-        int ly=p3_clampi(int(p[1]),24,206)-STATUS_AREA_PX; int lx=p3_clampi(int(p[0])+3,2,LCD_WIDTH_PX-10);
-        os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,"x",false);
-        proj(-E,E,-E,p[0],p[1]); ly=p3_clampi(int(p[1]),24,206)-STATUS_AREA_PX; lx=p3_clampi(int(p[0])+3,2,LCD_WIDTH_PX-10);
-        os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,"y",false);
-        proj(-E,-E,E,p[0],p[1]); ly=p3_clampi(int(p[1]),24,206)-STATUS_AREA_PX; lx=p3_clampi(int(p[0])+3,2,LCD_WIDTH_PX-10);
-        os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,"z",false);
-        auto ticklab=[&](float X,float Y,float Z,double val,int axis){
-          float tp[2]; proj(X,Y,Z,tp[0],tp[1]); int tx=int(tp[0]), ty=int(tp[1]);
-          if (axis==0) p3_line(tx,ty-2,tx,ty+2,0x0000); else p3_line(tx-2,ty,tx+2,ty,0x0000);
-          char tb[20]; p3_numfmt(tb,sizeof(tb),val);
-          int lx=tx+3, ly=ty+2;
-          if (axis==0){ lx=tx-7; ly=ty+3; }
-          else if (axis==1){ lx=tx+4; ly=ty+2; }
-          else { lx=tx-30; ly=ty-6; }
-          lx=p3_clampi(lx,0,292); ly=p3_clampi(ly,24,204)-STATUS_AREA_PX;
-          os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,tb,false);
-        };
-        for (int k=0;k<3;++k){ float u=-1.0f+float(k);
-          ticklab(u,-1,-1,s.xmin+(s.xmax-s.xmin)*0.5*k,0);
-          if (k>0) ticklab(-1,u,-1,s.ymin+(s.ymax-s.ymin)*0.5*k,1);
-          ticklab(-1,-1,u,s.zmin+(s.zmax-s.zmin)*0.5*k,2);
-        }
-      }
       if (s.kind==giac::PLOT3D_FILLED){
         p3_fill(266,32,319,192,COLOR_WHITE);
         const int bx0=305,bx1=314,by0=44,by1=176;
@@ -5741,6 +5883,74 @@ void displaygraph(const giac::gen & ge,char ** thumb){
         p3_numfmt(tb,sizeof(tb),0.5*(s.zmin+s.zmax)); os_draw_string_small(267,(by0+by1)/2-2-STATUS_AREA_PX,COLOR_BLACK,COLOR_WHITE,tb,false);
         p3_numfmt(tb,sizeof(tb),s.zmin); os_draw_string_small(267,by1-5-STATUS_AREA_PX,COLOR_BLACK,COLOR_WHITE,tb,false);
         os_draw_string_small(304,32-STATUS_AREA_PX,COLOR_BLACK,COLOR_WHITE,"z",false);
+      }
+      if (show_axes){
+        const float E=1.0f;
+        const int max_lx=(s.kind==giac::PLOT3D_FILLED)?260:(LCD_WIDTH_PX-10);
+        // Keep every axis-name label clear of tick labels, HUD, colorbar and other names.
+        struct AxisLabelBox { int x,y,w,h; };
+        AxisLabelBox used[20]; int nused=0;
+        auto hits_used=[&](int x,int y,int w,int h){
+          for (int i=0;i<nused;++i){
+            const AxisLabelBox & u=used[i];
+            if (x < u.x+u.w+2 && x+w+2 > u.x && y < u.y+u.h+2 && y+h+2 > u.y) return true;
+          }
+          return false;
+        };
+        auto ticklab=[&](float X,float Y,float Z,double val,int axis){
+          float tp[2]; proj(X,Y,Z,tp[0],tp[1]); int tx=int(tp[0]), ty=int(tp[1]);
+          if (axis==0) p3_line(tx,ty-2,tx,ty+2,0x0000); else p3_line(tx-2,ty,tx+2,ty,0x0000);
+          if (nused<20) used[nused++]={tx-3,ty-3,7,7}; // keep names off the tick mark too
+          char tb[20]; p3_numfmt(tb,sizeof(tb),val);
+          int lx=tx+3, ly=ty+2;
+          if (axis==0){ lx=tx-7; ly=ty+3; }
+          else if (axis==1){ lx=tx+4; ly=ty+2; }
+          else { lx=tx-30; ly=ty-6; }
+          lx=p3_clampi(lx,0,max_lx); ly=p3_clampi(ly,24,204)-STATUS_AREA_PX;
+          if (nused<20) used[nused++]={lx,ly+STATUS_AREA_PX,5*(int)std::strlen(tb),8};
+          os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,tb,false);
+        };
+        for (int k=0;k<3;++k){ float u=-1.0f+float(k);
+          ticklab(u,-1,-1,s.xmin+(s.xmax-s.xmin)*0.5*k,0);
+          if (k>0) ticklab(-1,u,-1,s.ymin+(s.ymax-s.ymin)*0.5*k,1);
+          ticklab(-1,-1,u,s.zmin+(s.zmax-s.zmin)*0.5*k,2);
+        }
+        // Names are drawn last. Try the outward direction first, then the eight
+        // neighbouring positions, and finally the nearest free grid position.
+        auto axis_label=[&](float X,float Y,float Z,const char *name){
+          float ap[2]; proj(X,Y,Z,ap[0],ap[1]); int ax=int(ap[0]), ay=int(ap[1]);
+          int w=5*(int)std::strlen(name), h=8;
+          auto put=[&](int x,int y)->bool {
+            if (x<2 || x>max_lx || y<40 || y>206 || hits_used(x,y,w,h)) return false;
+            if (nused<20) used[nused++]={x,y,w,h};
+            os_draw_string_small(x,y-STATUS_AREA_PX,COLOR_BLACK,COLOR_WHITE,name,false);
+            return true;
+          };
+          float dx=float(ax)-cx, dy=float(ay)-cy; float dl=std::sqrt(dx*dx+dy*dy);
+          if (dl<1.0e-3f){ dx=0; dy=1; dl=1; } dx/=dl; dy/=dl;
+          for (int d=5; d<=45; d+=3){
+            int x=int(std::floor(ax+dx*d-0.5f*w+0.5f)), y=int(std::floor(ay+dy*d-0.5f*h+0.5f));
+            if (put(x,y)) return;
+          }
+          for (int r=4; r<=48; r+=4){
+            if (put(ax+r,ay-4)) return;
+            if (put(ax-w-r,ay-4)) return;
+            if (put(ax-w/2,ay-h-r)) return;
+            if (put(ax-w/2,ay+r)) return;
+            if (put(ax+r,ay-h-r)) return;
+            if (put(ax+r,ay+r)) return;
+            if (put(ax-w-r,ay-h-r)) return;
+            if (put(ax-w-r,ay+r)) return;
+          }
+          int bx=-1,by=-1,bd=0x7fffffff;
+          for (int y=40; y<=206; y+=2) for (int x=2; x<=max_lx; x+=2){
+            if (hits_used(x,y,w,h)) continue;
+            int ddx=x+w/2-ax, ddy=y+h/2-ay; int d2=ddx*ddx+ddy*ddy;
+            if (d2<bd){ bd=d2; bx=x; by=y; }
+          }
+          if (bx>=0) put(bx,by);
+        };
+        axis_label(1,-1,-1,"x"); axis_label(-1,1,-1,"y"); axis_label(-1,-1,1,"z");
       }
       char hud[96];
       std::snprintf(hud,sizeof(hud),"3D yaw %+d pitch %+d zoom %d%%",int(yaw*57.2958f),int(pitch*57.2958f),int(zoom*100.0f));

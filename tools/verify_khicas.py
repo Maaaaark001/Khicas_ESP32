@@ -418,6 +418,19 @@ CAS_CASES = [
     ("高精度", "erfc(1) 20位", "evalf(erfc(1),20)", "0.15729920705028513066"),
     ("高精度", "erfc(3) 20位", "evalf(erfc(3),20)", "0.000022090496998585441373"),
     ("高精度", "erfc(-1) 20位", "evalf(erfc(-1),20)", "1.8427007929497148693"),
+    ("采样与热图", "sampletable 范围/步长行数", "size(sampletable(x^2,x=0..2,stepsize=0.5))", "5"),
+    ("采样与热图", "sampletable 0.1 步长", "size(sampletable(x^2,x=0..2,stepsize=0.1))", "21"),
+    ("采样与热图", "sampletable 负范围/步长", "sampletable(x^2,x=-1..1,stepsize=0.5)[1][0]", "-0.5"),
+    ("采样与热图", "sampletable 首步值", "sampletable(x^2,x=0..2,stepsize=0.5)[1][1]", "0.25"),
+    ("采样与热图", "sampletable 中段值", "sampletable(x^2,x=0..2,stepsize=0.5)[3][1]", "2.25"),
+    ("采样与热图", "sampletable 位置步长", "sampletable(x^2,x=0..2,0.5)[1][1]", "0.25"),
+    ("采样与热图", "sampletable n=4", "size(sampletable(x^2,x=0..2,n=4))", "5"),
+    ("采样与热图", "sampletable sin 采样", "sampletable(sin(x),x=0..pi,n=4)[3][1]", "0.707107"),
+    ("采样与热图", "tableplot 单迹 marker", "type(tableplot([[0,0],[1,1],[2,4]]))", "algebraic"),
+    ("采样与热图", "tableplot 多列 marker", "type(tableplot([[0,0,1],[1,1,2],[2,4,3]]))", "algebraic"),
+    ("采样与热图", "heatmap 矩阵 marker", "type(heatmap([[1,2],[3,4]],cmap=plasma))", "algebraic"),
+    ("采样与热图", "heatmap 函数 marker", "type(heatmap(x+y,x=0..1,y=0..1,nx=5,ny=4,cmap=turbo))", "algebraic"),
+    ("采样与热图", "plotheatmap 别名", "type(plotheatmap([[1,2],[3,4]],cmap=gray))", "algebraic"),
 ]
 
 
@@ -495,7 +508,8 @@ def run_ui_tests(link):
             im.save(os.path.join(OUTDIR, "ui_%s.png" % kn))
         link.send_key("esc"); time.sleep(0.35)
         after, _ = link.screenshot()
-        closed = diff_pixels(base, after) < 20 if after else False
+        # Exclude the top status bar: its clock can tick to the next minute while the menu is open.
+        closed = diff_pixels(base, after, box=(0, 20, 320, 240)) < 20 if after else False
         record("界面", label, im is not None and d > 500 and closed,
                "diff_px=%d, ESC复原=%s" % (d, closed))
 
@@ -845,6 +859,108 @@ def run_ui_tests(link):
            "STO后底栏保持=%s 退出2+2=%s Studio列表截图=%s" % (dex == 0, aex.get("result"), exf is not None))
 
 
+    # ---- 3e. p48：2D 多迹分色、轴标签/刻度、游标 HUD、采样表绘图与热图 ----
+    fresh_session(link, "VTEST")
+    bm0, _ = link.screenshot()
+    rm = link.eval("plot([sin(x),cos(x),x/3,-x/3],x=-6..6)", timeout=20)
+    time.sleep(0.95)
+    m0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot2d_multi.png"))
+    def _color_n(im, target, tol=8):
+        if im is None:
+            return 0
+        return sum(n for n, c in (im.convert("RGB").getcolors(1000000) or [])
+                   if all(abs(int(a) - int(b)) <= tol for a, b in zip(c, target)))
+    dm0 = diff_pixels(bm0, m0) if (bm0 is not None and m0 is not None) else 0
+    blue_m = _color_n(m0, (0, 0, 255))
+    magenta_m = _color_n(m0, (255, 0, 255))
+    ylbl_m = xlbl_m = ticks_m = hud_m = hud_m1 = 0
+    if m0 is not None:
+        rgbm = m0.convert("RGB")
+        # p48b: for symmetric x=-6..6, x=0 is at screen column 160; y must sit
+        # beside the top of that vertical axis, not in an unrelated corner.
+        axis_x = 160
+        ylbl_m = sum(n for n, c in (rgbm.crop((axis_x + 4, 20, axis_x + 11, 32)).getcolors(10000) or []) if max(c) < 100)
+        best_g = -1
+        for yy in range(50, 190):
+            gc = sum(1 for xx in range(4, 316) if rgbm.getpixel((xx, yy)) == (0, 255, 0))
+            if gc > best_g:
+                best_g, axis_y = gc, yy
+        if best_g > 100:
+            ticks_m = sum(1 for xx in range(4, 316) if max(rgbm.getpixel((xx, axis_y))) < 80)
+            xlbl_m = sum(n for n, c in (rgbm.crop((279, axis_y + 4, 286, axis_y + 13)).getcolors(10000) or []) if max(c) < 100)
+        hud_m = sum(n for n, c in (rgbm.crop((0, 198, 320, 217)).getcolors(10000) or []) if max(c) < 100)
+    link.send_key("right"); time.sleep(0.5)
+    m1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot2d_multi_cursor.png"))
+    hud_m1 = diff_pixels(m0, m1, box=(0, 198, 320, 217)) if (m0 is not None and m1 is not None) else 0
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    am = link.eval("2+2", timeout=10)
+    record("界面", "2D 多曲线分色/轴标签/刻度/游标读数",
+           rm.get("result") is not None and dm0 > 1000 and blue_m > 100 and magenta_m > 100
+           and ylbl_m > 2 and xlbl_m > 2 and ticks_m > 5 and hud_m > 30 and hud_m1 > 30
+           and am.get("result") == "4",
+           "diff=%d 蓝=%d 品红=%d y/x标签px=%d/%d 零轴刻度px=%d HUD墨迹=%d 游标HUDdiff=%d 退出2+2=%s" %
+           (dm0, blue_m, magenta_m, ylbl_m, xlbl_m, ticks_m, hud_m, hud_m1, am.get("result")))
+
+    fresh_session(link, "VTEST")
+    rpc = link.eval("plotparam([cos(t),sin(t)],t=0..6.283)", timeout=20)
+    time.sleep(0.95)
+    pc0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotparam2d_cursor0.png"))
+    link.send_key("right"); time.sleep(0.5)
+    pc1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotparam2d_cursor1.png"))
+    pch0 = pch1 = 0
+    if pc0 is not None:
+        pch0 = sum(n for n, c in (pc0.convert("RGB").crop((0, 198, 320, 217)).getcolors(10000) or []) if max(c) < 100)
+    pch1 = diff_pixels(pc0, pc1, box=(0, 198, 320, 217)) if (pc0 is not None and pc1 is not None) else 0
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    apc = link.eval("2+2", timeout=10)
+    record("界面", "2D 参数曲线游标 t 读数",
+           rpc.get("result") is not None and pch0 > 30 and pch1 > 30 and apc.get("result") == "4",
+           "HUD墨迹=%d 游标HUDdiff=%d 退出2+2=%s" % (pch0, pch1, apc.get("result")))
+
+    fresh_session(link, "VTEST")
+    bt0, _ = link.screenshot()
+    rt = link.eval("tableplot(sampletable(sin(x),x=0..2*pi,n=25))", timeout=25)
+    time.sleep(1.2)
+    tp0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_tableplot.png"))
+    dtp = diff_pixels(bt0, tp0) if (bt0 is not None and tp0 is not None) else 0
+    tblue = _color_n(tp0, (0, 0, 255))
+    tbar = _bar_theme_ok(tp0)
+    tink = ink_pixels(tp0)
+    link.send_key("f1"); time.sleep(0.6)
+    tp1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_tableplot_points.png"))
+    dtptoggle = diff_pixels(tp0, tp1) if (tp0 is not None and tp1 is not None) else 0
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    atp = link.eval("2+2", timeout=10)
+    record("界面", "采样表绘图 tableplot(sampletable)",
+           rt.get("result") is not None and dtp > 1500 and tblue > 600 and tbar and tink > 200
+           and dtptoggle > 20 and atp.get("result") == "4",
+           "diff=%d 曲线蓝px=%d 底栏主题=%s 墨迹=%d F1点切换diff=%d 退出2+2=%s" %
+           (dtp, tblue, tbar, tink, dtptoggle, atp.get("result")))
+
+    fresh_session(link, "VTEST")
+    bh0, _ = link.screenshot()
+    rhm = link.eval("heatmap(sin(x)*cos(y),x=-3..3,y=-3..3,nx=25,ny=21,cmap=plasma)", timeout=35)
+    time.sleep(2.2)
+    hm0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_heatmap_plasma.png"))
+    dhm = diff_pixels(bh0, hm0) if (bh0 is not None and hm0 is not None) else 0
+    hm_color = hm_bar = hm_ticks = 0
+    if hm0 is not None:
+        rg = hm0.convert("RGB")
+        hm_color = sum(n for n, c in (rg.crop((32, 36, 265, 204)).getcolors(1000000) or []) if max(c) - min(c) > 30)
+        hm_bar = sum(n for n, c in (rg.crop((300, 44, 310, 177)).getcolors(10000) or []) if max(c) - min(c) > 30)
+        hm_ticks = sum(n for n, c in (rg.crop((264, 36, 300, 204)).getcolors(10000) or []) if max(c) < 100)
+    hmbar = _bar_theme_ok(hm0)
+    link.send_key("f1"); time.sleep(1.1)
+    hm1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_heatmap_inferno.png"))
+    dhmp = diff_pixels(hm0, hm1) if (hm0 is not None and hm1 is not None) else 0
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    ahm = link.eval("2+2", timeout=10)
+    record("界面", "2D 热图 heatmap 色标/调色板/刻度",
+           rhm.get("result") is not None and dhm > 5000 and hm_color > 8000 and hm_bar > 700
+           and hm_ticks > 100 and hmbar and dhmp > 3000 and ahm.get("result") == "4",
+           "diff=%d 热区彩色px=%d 色标彩色px=%d 色标刻度墨迹=%d 底栏主题=%s F1换色diff=%d 退出2+2=%s" %
+           (dhm, hm_color, hm_bar, hm_ticks, hmbar, dhmp, ahm.get("result")))
+
     # ---- 4. 2D 数学编辑器（2D history 默认开启） ----
     link.reset(2.2); link.dismiss_splash(0.8)
     b0, _ = link.screenshot()
@@ -969,9 +1085,16 @@ def run_studio_tests(link):
     home.save(os.path.join(OUTDIR, "ui_studio_home.png")) if home else None
     blue_card = bool(home and near_color(home.getpixel((16, 70)), (37, 99, 235)))
     colors = len(home.getcolors(maxcolors=100000) or []) if home else 0
+    # p48: all nine apps are on one page (no PgDn page switch); Themes moved into Settings.
+    if home is not None:
+        link.send_key("pgdn"); time.sleep(0.45)
+        home_pg, _ = link.screenshot()
+        single_page = bool(home_pg is not None and diff_pixels(home, home_pg, box=(0, 20, 320, 240)) < 30)
+    else:
+        single_page = False
     record("Studio", "启动器主屏",
-           home is not None and home.size == (320, 240) and blue_card and colors > 8,
-           "selected_blue=%s, colors=%d" % (blue_card, colors))
+           home is not None and home.size == (320, 240) and blue_card and colors > 8 and single_page,
+           "selected_blue=%s, colors=%d, single_page=%s" % (blue_card, colors, single_page))
     if home is None:
         return
 
@@ -1088,9 +1211,7 @@ def run_studio_tests(link):
            "home_blue=%s, diff_px=%d" % (back_blue, d_cas))
 
     # ---- 7b. p47：Graphest 高级隐式/不等式绘图 Studio 应用 ----
-    # 退出 KhiCAS 后启动器仍选中 Calculator（首页九宫格索引 0）；上→右→右 选到第 9 项 Graphest。
-    link.send_key("up"); time.sleep(0.12)
-    link.send_key("right"); time.sleep(0.12)
+    # p48: Calculator/Graphest/Data are the first row; one Right selects Graphest.
     link.send_key("right"); time.sleep(0.12)
     link.send_key("enter"); time.sleep(1.5)
     gp0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_initial.png"))
@@ -1140,8 +1261,8 @@ def run_studio_tests(link):
     dgp_pan = diff_pixels(gpz, gppan) if (gpz is not None and gppan is not None) else 0
     link.send_key("f5"); time.sleep(0.7)
     gph, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_home.png"))
-    # Back in Studio home with Graphest (index 8, bottom-right card) still selected.
-    gp_home_selected = bool(gph is not None and near_color(gph.getpixel((220, 164)), (37, 99, 235)))
+    # Back in Studio home with Graphest (first row, middle card) still selected.
+    gp_home_selected = bool(gph is not None and near_color(gph.getpixel((160, 80)), (37, 99, 235)))
     dgp_exit = diff_pixels(launcher, gph) if (launcher is not None and gph is not None) else 99999
     link.send_key("f2"); time.sleep(0.7)
     gpf, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_studio_files.png"))
@@ -1152,10 +1273,32 @@ def run_studio_tests(link):
            "预设diff=%d 缩放diff=%d 导出提示diff=%d 平移diff=%d 返回主屏选中Graphest=%s 文件列表=%s" %
            (dgp_preset, dgp_zoom, dgp_toast, dgp_pan, gp_home_selected, gpf is not None))
 
-    # ---- 7c. p47：Studio 第二页 Data 交互表格 + CSV 保存/清空/重载 ----
-    link.send_key("pgdn"); time.sleep(0.5)
+    # ---- 7b2. p48：Graphest 多关系分色与轴刻度/标签 ----
+    link.send_key("enter"); time.sleep(1.0)
+    link.send_key("f1"); time.sleep(0.55); link.send_key("ac"); time.sleep(0.25)
+    link.send_text("y=sin(x); y=cos(x); y=x/3"); time.sleep(0.35)
+    link.send_key("enter"); time.sleep(1.6)
+    gpm, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_multi.png"))
+    gp_multi_colors = gp_multi_px = 0
+    if gpm is not None:
+        for n, c in (gpm.convert("RGB").crop((30, 36, 318, 204)).getcolors(1000000) or []):
+            if max(c) - min(c) > 40 and n > 100:
+                gp_multi_colors += 1; gp_multi_px += n
+    dgpm = diff_pixels(gpi, gpm) if (gpi is not None and gpm is not None) else 0
+    gp_multi_ink = ink_pixels(gpm)
+    link.send_key("f5"); time.sleep(0.7)
+    gpmh, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_multi_home.png"))
+    gp_multi_home = bool(gpmh is not None and near_color(gpmh.getpixel((160, 80)), (37, 99, 235)))
+    record("Studio", "Graphest 多关系分色与轴刻度",
+           gp_multi_colors >= 3 and gp_multi_px > 1500 and dgpm > 500
+           and gp_multi_ink > 200 and gp_multi_home,
+           "非背景颜色数=%d 彩色px=%d diff=%d 墨迹=%d 返回选中Graphest=%s" %
+           (gp_multi_colors, gp_multi_px, dgpm, gp_multi_ink, gp_multi_home))
+
+    # ---- 7c. p48：Data is first-row right card; interactive table + CSV save/clear/reload ----
+    link.send_key("right"); time.sleep(0.5)
     dhp, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_studio_data_page.png"))
-    data_selected = bool(dhp is not None and near_color(dhp.getpixel((16, 70)), (37, 99, 235)))
+    data_selected = bool(dhp is not None and near_color(dhp.getpixel((220, 70)), (37, 99, 235)))
     link.send_key("enter"); time.sleep(0.7)
     dt0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_data_initial.png"))
     dd0 = diff_pixels(dhp, dt0) if (dhp is not None and dt0 is not None) else 0
@@ -1165,7 +1308,7 @@ def run_studio_tests(link):
     dded = diff_pixels(dt0, dt1) if (dt0 is not None and dt1 is not None) else 0
     record("Studio", "Data 数值表格编辑/统计",
            data_selected and dt0 is not None and dd0 > 1500 and dded > 80,
-           "第二页选中Data=%s 进入diff=%d 编辑diff=%d" % (data_selected, dd0, dded))
+           "首行右侧选中Data=%s 进入diff=%d 编辑diff=%d" % (data_selected, dd0, dded))
 
     link.send_key("f2"); time.sleep(0.55)
     dtsv, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_data_saved.png"))
@@ -1178,10 +1321,9 @@ def run_studio_tests(link):
     dload = diff_pixels(dtcl, dtld) if (dtcl is not None and dtld is not None) else 0
     link.send_key("f5"); time.sleep(0.7)
     dth, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_data_exit.png"))
-    data_back = bool(dth is not None and near_color(dth.getpixel((16, 70)), (37, 99, 235)))
-    link.send_key("pgup"); time.sleep(0.55)
+    data_back = bool(dth is not None and near_color(dth.getpixel((220, 70)), (37, 99, 235)))
     dph, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_studio_home_after.png"))
-    hp_back = bool(dph is not None and near_color(dph.getpixel((16, 70)), (37, 99, 235)))
+    hp_back = bool(dph is not None and near_color(dph.getpixel((220, 70)), (37, 99, 235)))
     record("Studio", "Data CSV 保存/清空/重载/退出",
            dtsv is not None and dsaved > 40 and dtcl is not None and dclear > 500
            and dtld is not None and dload > 500 and data_back and hp_back,

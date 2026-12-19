@@ -1,20 +1,25 @@
 /* ce_graphest.cc - Graphest Studio app: advanced implicit/inequality 2D plotter.
- * Uses the trimmed C++ Graphest core; all rendering is local and offline. */
+ * Uses the trimmed C++ Graphest core; all rendering is local and offline.
+ * p48: up to four semicolon-separated relations with distinct colours, plus
+ * labelled x/y axes, outward ticks and numeric tick labels. */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_heap_caps.h"
 extern "C" {
 #include "ui_internal.h"
 }
 #include "graphest_core.h"
 
-#define GP_W 160
-#define GP_H 90
+#define GP_W 144
+#define GP_H 84
 #define GP_PX 2
-#define GP_TOP 34
+#define GP_LEFT 30
+#define GP_TOP 36
 #define GP_EXPR_MAX 84
+#define GP_MAXTR 4
 
 struct GpPreset { const char *expr; double xmin,xmax,ymin,ymax; };
 static const GpPreset k_presets[] = {
@@ -26,15 +31,50 @@ static const GpPreset k_presets[] = {
     {"y>=floor(x)", -3,3,-2,2},
     {"x*y<1", -3,3,-2,2},
     {"0<x<1 and abs(y)<0.5", -3,3,-2,2},
+    {"y=sin(x); y=cos(x); y=x/3", -6,6,-2,2},
+    {"x^2+y^2=4; y=x; y=-x", -3,3,-3,3},
 };
 #define GP_NPRESET ((int)(sizeof(k_presets)/sizeof(k_presets[0])))
 static char s_expr[GP_EXPR_MAX+1] = "x^2+y^2=1";
 static char s_edit[GP_EXPR_MAX+1];
 static double s_xmin=-3.0, s_xmax=3.0, s_ymin=-2.0, s_ymax=2.0;
-static unsigned char s_cells[GP_W*GP_H];
-static GraphestResult s_stats;
+/* Per-trace truth maps: 0 none, 1 maybe, 2 yes. */
+/* p48 keeps four truth maps (48 KB).  They live in PSRAM, not .bss: the
+ * internal-SRAM budget must stay free for the KhiCAS 32 KB task stack. */
+static unsigned char (*s_cells)[GP_W*GP_H];
+static GraphestResult s_stats[GP_MAXTR];
+static int s_ntr=0;
 static int s_preset=0;
 static char s_err[64];
+/* First trace keeps the familiar green/orange; additional traces are distinct. */
+static const int k_yes_col[GP_MAXTR] = { C_GREEN, C_BLUE, C_RED, C_MUTED };
+static const int k_maybe_col[GP_MAXTR] = { C_ORANGE, C_CYAN, C_YELLOW, C_RED };
+
+static int gp_split(const char *src, char parts[][GP_EXPR_MAX+1], int maxn){
+    int n=0; const char *p=src?src:"";
+    while (*p && n<maxn){
+        while (*p==';' || *p==' ' || *p=='\t') p++;
+        if (!*p) break;
+        char *q=parts[n]; int len=0;
+        while (*p && *p!=';'){ if (len<GP_EXPR_MAX){ *q++=*p; len++; } p++; }
+        *q=0; while (len>0 && (q[-1]==' ' || q[-1]=='\t')){ *--q=0; len--; }
+        if (len) n++;
+        if (*p==';') p++;
+    }
+    return n;
+}
+/* Validate every trace before changing the live plot. */
+static int gp_validate(const char *src, char *err, unsigned int cap){
+    char parts[GP_MAXTR+1][GP_EXPR_MAX+1]; int n=gp_split(src,parts,GP_MAXTR+1);
+    if (n<1){ snprintf(err,cap,"empty expression"); return -1; }
+    if (n>GP_MAXTR){ snprintf(err,cap,"at most %d traces;",GP_MAXTR); return -1; }
+    for (int i=0;i<n;i++){
+        char e[64]; if (graphest_check_parse(parts[i],e,sizeof(e))<0){
+            if (i==0) snprintf(err,cap,"%.58s",e); else snprintf(err,cap,"trace %d: %.48s",i+1,e); return -1; }
+    }
+    if (err && cap) err[0]=0;
+    return 0;
+}
 
 static void draw_header(const char *status){
     ui_fill_rect(0,20,UI_W,14,C_BG);
@@ -43,48 +83,95 @@ static void draw_header(const char *status){
     const char *src = status ? status : s_expr;
     int n=(int)strlen(src);
     if (n>42){ memcpy(shown,src,40); shown[40]='.'; shown[41]='.'; shown[42]=0; }
-    else { strncpy(shown,src,45); shown[45]=0; }
+    else { strncpy(shown,src,42); shown[42]=0; }
     ui_text(64,21,1,status?C_RED:C_FG,C_BG,shown);
 }
 
+static double gp_nice_step(double range, int target){
+    double raw=range/(target>0?target:1); double p=pow(10.0,floor(log10(raw)));
+    double m=raw/p; double step=m<1.5?1.0:(m<3.0?2.0:(m<7.0?5.0:10.0)); return step*p;
+}
+static void gp_fmt(char *b, size_t n, double v){
+    if (fabs(v)<1e-12) snprintf(b,n,"0"); else snprintf(b,n,"%.4g",v);
+}
+
 static void draw_plot(void){
+    const int pw=GP_W*GP_PX, ph=GP_H*GP_PX;
     ce_screen_lock();
     ui_fill_rect(0,0,UI_W,UI_H,C_BG);
     draw_statusbar();
     draw_header(NULL);
-    ui_fill_rect(0,GP_TOP,UI_W,GP_H*GP_PX,C_SURFACE);
+    ui_fill_rect(GP_LEFT,GP_TOP,pw,ph,C_SURFACE);
     for(int iy=0; iy<GP_H; iy++){
-        int run_start=-1, run_state=0;
+        int run_start=-1, run_col=-1;
         for(int ix=0; ix<=GP_W; ix++){
-            int st = (ix<GP_W)?s_cells[iy*GP_W+ix]:0;
-            if (st!=run_state || ix==GP_W){
-                if (run_state && run_start>=0){
-                    int col = (run_state==2)?C_GREEN:C_ORANGE;
-                    ui_fill_rect(run_start*GP_PX, GP_TOP+iy*GP_PX, (ix-run_start)*GP_PX, GP_PX, col);
+            int col=-1;
+            if(ix<GP_W){
+                for(int tr=0; tr<s_ntr; tr++){
+                    unsigned char st=s_cells[tr][iy*GP_W+ix];
+                    if(st) col = (st==2)?k_yes_col[tr]:k_maybe_col[tr];
                 }
-                run_start=ix; run_state=st;
+            }
+            if (col!=run_col || ix==GP_W){
+                if (run_col>=0 && run_start>=0)
+                    ui_fill_rect(GP_LEFT+run_start*GP_PX, GP_TOP+iy*GP_PX, (ix-run_start)*GP_PX, GP_PX, run_col);
+                run_start=ix; run_col=col;
             }
         }
     }
+    /* Zero axes are subdued guides. */
     if (s_ymin<0.0 && s_ymax>0.0){
-        int ay=(int)((s_ymax/(s_ymax-s_ymin))*GP_H*GP_PX)+GP_TOP;
-        if (ay>=GP_TOP && ay<GP_TOP+GP_H*GP_PX) ui_line(0,ay,UI_W-1,ay,C_MUTED);
+        int ay=(int)((s_ymax/(s_ymax-s_ymin))*ph)+GP_TOP;
+        if (ay>=GP_TOP && ay<GP_TOP+ph) ui_line(GP_LEFT,ay,GP_LEFT+pw-1,ay,C_MUTED);
     }
     if (s_xmin<0.0 && s_xmax>0.0){
-        int ax=(int)((-s_xmin/(s_xmax-s_xmin))*UI_W);
-        if (ax>=0 && ax<UI_W) ui_line(ax,GP_TOP,ax,GP_TOP+GP_H*GP_PX-1,C_MUTED);
+        int ax=(int)((-s_xmin/(s_xmax-s_xmin))*pw);
+        if (ax>=0 && ax<pw) ui_line(GP_LEFT+ax,GP_TOP,GP_LEFT+ax,GP_TOP+ph-1,C_MUTED);
     }
+    /* Frame, outward tick marks and readable numeric labels. */
+    ui_line(GP_LEFT-1,GP_TOP,GP_LEFT+pw,GP_TOP,C_BORDER);
+    ui_line(GP_LEFT-1,GP_TOP+ph,GP_LEFT+pw,GP_TOP+ph,C_BORDER);
+    ui_line(GP_LEFT-1,GP_TOP,GP_LEFT-1,GP_TOP+ph,C_BORDER);
+    ui_line(GP_LEFT+pw,GP_TOP,GP_LEFT+pw,GP_TOP+ph,C_BORDER);
+    double dx=s_xmax-s_xmin, dy=s_ymax-s_ymin;
+    double xs=gp_nice_step(dx,5), ys=gp_nice_step(dy,4);
+    char lb[20];
+    double v0=ceil(s_xmin/xs-1e-9)*xs;
+    for (double v=v0; v<=s_xmax+1e-9*xs; v+=xs){
+        int px=(int)lround((v-s_xmin)/dx*pw); if(px<0||px>pw) continue;
+        ui_line(GP_LEFT+px,GP_TOP+ph,GP_LEFT+px,GP_TOP+ph+3,C_FG);
+        gp_fmt(lb,sizeof(lb),v); int tw=ui_text_width(lb,1); int tx=GP_LEFT+px-tw/2;
+        if(tx<0) tx=0;
+        if(tx+tw>UI_W-1) tx=UI_W-1-tw;
+        ui_text(tx,GP_TOP+ph+2,1,C_MUTED,C_BG,lb);
+    }
+    v0=ceil(s_ymin/ys-1e-9)*ys;
+    for (double v=v0; v<=s_ymax+1e-9*ys; v+=ys){
+        int py=(int)lround((s_ymax-v)/dy*ph); if(py<0||py>ph) continue;
+        ui_line(GP_LEFT-3,GP_TOP+py,GP_LEFT,GP_TOP+py,C_FG);
+        gp_fmt(lb,sizeof(lb),v); int tw=ui_text_width(lb,1); int tx=GP_LEFT-5-tw; if(tx<1)tx=1;
+        int ty=GP_TOP+py-6; if(ty<21)ty=21; if(ty+12>GP_TOP+ph)ty=GP_TOP+ph-12;
+        ui_text(tx,ty,1,C_MUTED,C_BG,lb);
+    }
+    ui_text(GP_LEFT+pw-11,GP_TOP+2,1,C_MUTED,C_SURFACE,"x");
+    ui_text(GP_LEFT+2,GP_TOP+2,1,C_MUTED,C_SURFACE,"y");
     draw_softbar("Edit","Zoom +","Zoom -","Preset","Exit");
     ce_screen_unlock();
     ce_screen_flush();
 }
 
 static int render_current(void){
-    if (graphest_render(s_expr,s_xmin,s_xmax,s_ymin,s_ymax,GP_W,GP_H,s_cells,&s_stats)<0){
-        graphest_check_parse(s_expr,s_err,sizeof(s_err));
-        return -1;
+    char parts[GP_MAXTR+1][GP_EXPR_MAX+1]; int n=gp_split(s_expr,parts,GP_MAXTR+1);
+    if (n<1 || n>GP_MAXTR){ snprintf(s_err,sizeof(s_err),"empty or too many traces"); return -1; }
+    for (int i=0;i<n;i++){
+        if (graphest_render(parts[i],s_xmin,s_xmax,s_ymin,s_ymax,GP_W,GP_H,s_cells[i],&s_stats[i])<0){
+            graphest_check_parse(parts[i],s_err,sizeof(s_err));
+            if (i>0) snprintf(s_err,sizeof(s_err),"trace %d error",i+1);
+            if (i==0) { s_ntr=0; }
+            return -1;
+        }
     }
-    s_err[0]=0; return 0;
+    s_ntr=n; s_err[0]=0; return 0;
 }
 
 static void edit_expr(void){
@@ -94,7 +181,7 @@ static void edit_expr(void){
         ce_screen_lock();
         ui_fill_rect(0,0,UI_W,UI_H,C_BG);
         draw_statusbar();
-        ui_text(10,26,1,C_BLUE,C_BG,"Graphest expression");
+        ui_text(10,26,1,C_BLUE,C_BG,"Graphest expressions (; separates up to 4)");
         ui_fill_round_rect(10,48,300,64,6,C_SURFACE);
         ui_frame_round_rect(10,48,300,64,6,C_BLUE,2);
         char l1[43], l2[43];
@@ -109,8 +196,8 @@ static void edit_expr(void){
         if (((int)(xTaskGetTickCount()/pdMS_TO_TICKS(350)))&1) ui_fill_rect(cx,cy+1,2,11,C_BLUE);
         if (s_err[0]) ui_text(12,120,1,C_RED,C_BG,s_err);
         ui_text(12,142,1,C_MUTED,C_BG,"Enter: plot   DEL: backspace   AC: clear");
-        ui_text(12,158,1,C_MUTED,C_BG,"Esc: cancel");
-        ui_text(12,178,1,C_MUTED,C_BG,"Implicit/inequality: = < <= > >= and or not");
+        ui_text(12,158,1,C_MUTED,C_BG,"Esc: cancel   ; : next trace (max 4)");
+        ui_text(12,178,1,C_MUTED,C_BG,"Relations: = != < <= > >= and or not |x|");
         ui_text(12,194,1,C_MUTED,C_BG,"sin cos tan sqrt abs floor ceil min max pi");
         draw_softbar("Plot","","","","Cancel");
         ce_screen_unlock();
@@ -118,19 +205,15 @@ static void edit_expr(void){
         int k=ui_wait_key(120);
         if (k<0) continue;
         if (k==KEY_CTRL_EXIT) return;
-        if (k==KEY_CTRL_EXE || k==KEY_CTRL_OK){
-            char e[64]; if (graphest_check_parse(s_edit,e,sizeof(e))<0){ snprintf(s_err,sizeof(s_err),"%.58s",e); continue; }
-            strcpy(s_expr,s_edit);
-            if (render_current()<0) continue;
+        if (k==KEY_CTRL_EXE || k==KEY_CTRL_OK || k==KEY_CTRL_F1){
+            char e[64]; if (gp_validate(s_edit,e,sizeof(e))<0){ snprintf(s_err,sizeof(s_err),"%.58s",e); continue; }
+            char backup[GP_EXPR_MAX+1]; strcpy(backup,s_expr); strcpy(s_expr,s_edit);
+            if (render_current()<0){ strcpy(s_expr,backup); render_current(); continue; }
             return;
         }
+        if (k==KEY_CTRL_F5) return;
         if (k==KEY_CTRL_DEL){ if (n>0) s_edit[n-1]=0; s_err[0]=0; continue; }
         if (k==KEY_CTRL_AC){ s_edit[0]=0; s_err[0]=0; continue; }
-        if (k==KEY_CTRL_F1 || k==KEY_CTRL_F5) { /* soft keys: F1 plot, F5 cancel */
-            if (k==KEY_CTRL_F5) return;
-            char e[64]; if (graphest_check_parse(s_edit,e,sizeof(e))<0){ snprintf(s_err,sizeof(s_err),"%.58s",e); continue; }
-            strcpy(s_expr,s_edit); if (render_current()<0) continue; return;
-        }
         if (k>=32 && k<=126 && n<GP_EXPR_MAX){ s_edit[n]=(char)k; s_edit[n+1]=0; s_err[0]=0; }
     }
 }
@@ -146,12 +229,14 @@ static void toast(const char *msg){
 }
 
 extern "C" void graphest_run(void){
-    if (render_current()<0){ s_expr[0]=0; strcpy(s_expr,"x^2+y^2=1"); s_preset=0; s_xmin=-3; s_xmax=3; s_ymin=-2; s_ymax=2; render_current(); }
+    if (!s_cells) s_cells=(unsigned char (*)[GP_W*GP_H])heap_caps_calloc(GP_MAXTR,GP_W*GP_H,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    if (!s_cells) return;
+    if (render_current()<0 || s_ntr<1){ s_expr[0]=0; strcpy(s_expr,"x^2+y^2=1"); s_preset=0; s_xmin=-3; s_xmax=3; s_ymin=-2; s_ymax=2; render_current(); }
     for(;;){
         draw_plot();
         int k=ui_wait_key_clock(1000);
         if (k<0) continue;
-        if (k==KEY_CTRL_F5 || k==KEY_CTRL_EXIT) return;
+        if (k==KEY_CTRL_F5 || k==KEY_CTRL_EXIT){ heap_caps_free(s_cells); s_cells=nullptr; return; }
         if (k==KEY_CTRL_F1){ edit_expr(); continue; }
         if (k==KEY_CTRL_F4){ s_preset=(s_preset+1)%GP_NPRESET; strcpy(s_expr,k_presets[s_preset].expr); s_xmin=k_presets[s_preset].xmin; s_xmax=k_presets[s_preset].xmax; s_ymin=k_presets[s_preset].ymin; s_ymax=k_presets[s_preset].ymax; render_current(); continue; }
         if (k==KEY_CHAR_STORE){ unsigned bytes=0; int r=ce_screen_export_png("/storage/graphest.png",&bytes); char m[48]; if (r>0) snprintf(m,sizeof(m),"Saved graphest.png (%u B)",bytes); else snprintf(m,sizeof(m),"PNG export failed (%d)",r); toast(m); continue; }

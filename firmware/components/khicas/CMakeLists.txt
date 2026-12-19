@@ -26,7 +26,7 @@ foreach(f
     kidentificateur kifactor kintg kintgab klin kmaple kmisc kmodfactor kmodpoly
     kdisplay kmoyal kpermu kplot kplot3d kprog krisch krpn kseries ksolve ksubst ksym2poly
     ksymbolic kthreaded kti89 kunary kusual kvecteur kglobal khighprec quater tinymt32
-    kcephes_more klsq kp47)
+    kcephes_more klsq kp47 kp48)
   list(APPEND srcs "${root}/giac-port/${f}.cc")
 endforeach()
 # Trimmed Netlib Cephes: real double Airy Ai/Bi and integer-order Bessel.

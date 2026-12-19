@@ -1568,5 +1568,9 @@ extern const unary_function_ptr * const  at_logisticd_icdf;
 extern const unary_function_ptr * const  at_lognormald;
 extern const unary_function_ptr * const  at_lognormald_cdf;
 extern const unary_function_ptr * const  at_lognormald_icdf;
+extern const unary_function_ptr * const  at_sampletable;
+extern const unary_function_ptr * const  at_tableplot;
+extern const unary_function_ptr * const  at_heatmap;
+extern const unary_function_ptr * const  at_plotheatmap;
 }
 #endif // STATIC_EXTERN

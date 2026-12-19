@@ -297,6 +297,11 @@ def main():
     cur.setdefault("spline", ('{"spline",0,9,13},', "at_spline,"))
     cur.setdefault("lsq", ('{"lsq",0,9,13},', "at_lsq,"))
     cur.setdefault("LSQ", ('{"LSQ",0,9,13},', "at_LSQ,"))
+    # _p48: sampling / table plots / heat-map commands (giac-port/kp48.cc).
+    cur.setdefault("sampletable", ('{"sampletable",0,9,13},', "at_sampletable,"))
+    cur.setdefault("tableplot", ('{"tableplot",0,9,13},', "at_tableplot,"))
+    cur.setdefault("heatmap", ('{"heatmap",0,9,13},', "at_heatmap,"))
+    cur.setdefault("plotheatmap", ('{"plotheatmap",0,9,13},', "at_plotheatmap,"))
     # PRNG helpers added for reproducible state snapshots and permutations.
     cur.setdefault("randperm", ('{"randperm",0,9,13},', "at_randperm,"))
     # The upstream full table has a stray turtle-token duplicate for sample;

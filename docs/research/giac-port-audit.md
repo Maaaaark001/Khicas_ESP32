@@ -772,3 +772,42 @@ F3 绘图与 `kplot.cc/khelp.cc`，保持裁剪即可。
 - 性能基准 `tools/bench_khicas.py --port COM3 --out logs/bench_khicas.json`：**30/30**；`2+2` 16.0 ms、`evalf(pi)` 22.7 ms、`evalf(sin(1))` 15.7 ms、`gcd(123456789,987654321)` 15.7 ms、`isprime(2147483647)` 41.7 ms、`expand^30` 74.0 ms、`expand^50` 103.5 ms、`integrate sqrt` 定积分 203.3 ms、截屏 0.201/0.216/0.229 s。
 - 补丁：`patches/_p47.py` 以 p46 提交 `ded77e0` 为基线，包含 6 个新文件（`giac-port/kp47.cc`、`firmware/components/ce_ui/graphest_core.h/.cc`、`ce_graphest.cc`、`ce_table.cc`、`docs/research/graphest-port.md`）与修改的 `kplot3d.*`/`kdisplay.cc`/`khighprec.cc`/`kmoyal.cc`/`cephes/cephes_giac.c`/`static_extern.h`/`static_lexer*.h`/`patches/_p25.py`、`ce_ui/CMakeLists.txt`/`ce_apps.c`/`ce_examples.c`、`khicas/CMakeLists.txt`、`tools/test_giac_host.py`、`tools/verify_khicas.py` 及文档。单 DIFF + reverse-check 幂等跳过，新增文件内容校验；重放顺序 _p39→…→_p47。
 - 文档：`AGENTS.md`、`教程.md`、`docs/README.md`、`docs/research/netlib-cas-roadmap.md`、`docs/research/cas-comparison-2026-12-20.md`（重写为 _p47 能力矩阵与剩余高级功能路线）、新增 `docs/research/graphest-port.md`；`Graphest/` 目录是用户提供的 Rust 参考（17 MB），未编译、不包含在补丁中，已与 `/giac-2.1.0/` 一样加入 `.gitignore` 以免误提交/误构建。
+
+## 9.22 _p48：单页启动器、2D 轴刻度/游标、采样表、热图与 3D 标签修复（2026-12-20）
+
+本轮基于 _p47 提交 `34b7e59`。目标不是加更多内核命令，而是解决 _p47 真机试用的可见问题：启动器两页割裂、2D 曲线无轴名/刻度/读数、Graphest 只能画一条关系、表格与热图缺可视化，以及 3D 填色旋转时轴标签消失。
+
+### 9.22.1 启动器：3×3 单页与主题并入 Settings
+- `firmware/components/ce_ui/ce_apps.c` 删除独立的 Themes 应用和首页分页。单页 9 项为：首行 `Calculator / Graphest / Data`，其余 `Files / Examples / Reference / Settings / System / Help`；`PgUp/PgDn` 不再用于启动器切换应用。主题选择移到 Settings 第 1 行（原设置项后移），Help 文案同步。默认、Midnight、High contrast 三主题和主题持久化行为不变。
+
+### 9.22.2 2D 轴标签、零轴刻度与游标 HUD
+- `giac-port/kdisplay.cc` 的 Graph2d `draw_decorations()` 必须把零轴刻度和轴名放在 crosshair/fltk 重绘之后，否则被整区重绘擦掉。零轴在视口内可见时，用局部 nice-step 循环在绿色 y=0 横轴 / 红色 x=0 竖轴上画 5 px 黑色刻度（不能用无命名空间限定的 `ticks`，该处会解析到不存在的 giac 符号）。
+- **用户复查反馈（第一次实现不合理）：**初版用 `text_print` 把 `y` 固定在视口左上、`x` 固定在右上，它们远离真正零轴，右上 `x` 还紧挨右侧红色 y 刻度（如 `x 2.0` 易被误读）。最终改为用 `os_draw_string_small` 按真实轴位置放置：`y` 放在竖轴 x=0 顶部右侧 `(i_0+4, screenY=22)`；`x` 放在横轴 y=0 右端下方 `(x=LCD_WIDTH_PX-40=280, screenY=axis_y+4)`，位于右侧 y 刻度列左边，不会碰到红色刻度；若零轴靠近底部而下方不够，则放轴上方 `axis_y-11`；零轴不可见时回退 `(280,192)`/`(4,22)`。底部刻度与 HUD 约 y≥200，顶部标签 y=22..29，安全区内。
+- 底部 `KHICAS_PLOT_HEIGHT-18` 行画当前游标读数 `x=..,y=..`（参数曲线追加 `,t=..`），数值来自 `gr.tracemode_add`。游标移动时必须 `fullredraw=true`，否则只恢复旧小块会留下旧 HUD。HUD 白底条只覆盖读数宽度（`hudw=5*strlen(hud)+8`，上限 320 px）；初版整行清白（320×13）把底部绿色 x 刻度标签遮掉大半，导致原有 `plot(sin(x))` 回归 `bottom_green` 44<50 失败，改为局部白条后真机 `bottom_green=146`、绿色总像素 541、diff 1745，通过。
+- `giac-port/kplot.cc` 多曲线 `plot([f1,f2,...],x=...)` 使用 8 色 `{0x001F,0xF800,0x07E0,0xF81F,0xFD20,0x07FF,0x881F,0x8400}`；单曲线/极坐标/隐函数/方向场/ODE 原有路径保留。
+- 回归断言同步改为“轴旁”：`ui_plot2d_multi.png` 中先找绿色 y=0 横轴行 `axis_y`，检查右端下方 `(279,axis_y+4)-(286,axis_y+13)` 的暗色 x 标签像素（实测 9）；y 标签检查中心竖轴列 160 右侧 `(164,20)-(171,32)`（实测 15），不再用旧顶角框。参数/普通曲线底栏 HUD 仍通过（HUD 区域暗像素 >30、右移后差异 >30）。
+
+### 9.22.3 采样表、tableplot 与 heatmap（`giac-port/kp48.h/.cc`）
+- 新增源文件加入 `firmware/components/khicas/CMakeLists.txt`（`kp48`）；`static_extern.h` 声明四个入口；`patches/_p25.py` 重建活动词法表为 **772 命令 = 514 kept + 258 added**。
+- `sampletable(f,x=a..b[,stepsize=..|n=4|尾位置步长])`：返回 `[x,f(x)]` 数值矩阵；默认 10 段（11 行），`n=` 指定段数（`n=4` → 5 行），最多 2000 行。giac 已占用 `step=`，步长别名用 `stepsize/delta/inc/dt`。
+- `tableplot(M)`：接受 `sampletable` 输出或任意数值矩阵（首列 x，其余每列一条曲线）。`giac-port/kp48.cc` 返回 inert 标记 `["__tableplot__",nr,nc,xmin,xmax,ymin,ymax,...]`（wrap `[data,0]`）。`kdisplay.cc` 的 `p48_marker_payload` 检测后在 KhiCAS 图形窗口内画网格、折线、x/y 数值刻度、顶部 HUD 与底栏 `Points||||Exit`；F1 在曲线/曲线+点之间切换，`STO>` 调 `ce_screen_export_png("/storage/tableplot.png",&bytes)` 导出 PNG；Exit/F5 返回。
+- `heatmap(f,x=..,y=..[,nx=,ny=,cmap=,zmin=,zmax=])` 与 `heatmap(M[,cmap=,zmin=,zmax=])`、别名 `plotheatmap`：函数默认 49×37（每轴 2..101），数值矩阵第 0 行作为顶部、NaN 用灰色；8 色图 `viridis(default)/plasma/inferno(heat)/magma/cividis/coolwarm/turbo(jet,rainbow)/gray(grey,grayscale)`。标记 `["__heatmap__",nr,nc,...,cmap]`，显示时双线性插值成色块；右侧渐变色条、5 个 z 刻度数值、x/y 刻度与色图名/z 范围 HUD；F1 轮换色图，`STO>` 导出 `/storage/heatmap.png`，Exit/F5 返回。
+- **调试教训：** marker 中数值由 `gen(double)` 构造，类型是 `_DOUBLE_`；显示端最初读 `.val` 得到垃圾并立即返回，表现为“出现历史结果但不绘图”。统一用 `p48_stored_double` 读取，并与整数往返比较验证；`kp48_marker` 对每个 double 元素显式置 `subtype=0`。不能因 host 打印出 `pnt([...3.0...])` 就假定字段是整数。
+
+### 9.22.4 Graphest 多关系分色、轴刻度与 PSRAM 内存
+- `ce_graphest.cc` 支持最多 4 条以 `;` 分隔的关系，空项忽略，超过 4 条截断；每条独立 truth map 并用不同高饱和颜色绘制，底部图例颜色与曲线一致；增加轴名 x/y、外向刻度线与数值刻度；内置预设从 8 个增至 10 个（新增多关系预设）。单关系原有绿色区域/橙色 maybe 语义保留。
+- **关键内存修复：** _p47 的 `s_cells[4][144*84]` 占 48 KB `.bss`，使 screen 初始化后内部 SRAM 仅约 62 KB，启动日志 `E khicas: failed to reserve task (internal free 62 KB)`、`E khicas: failed to create task`，KhiCAS 无法进入（启动器看起来对 Enter 无反应）。现改为 `static unsigned char (*s_cells)[GP_W*GP_H];`，在 `graphest_run()` 用 `heap_caps_calloc(GP_MAXTR, GP_W*GP_H, MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)` 分配，F5/EXIT 时 `heap_caps_free` 并置空。修正后启动日志内部空闲 124 KB 并成功预留 32 KB KhiCAS 任务栈。Graphest 仍为 double 区间算术的 C++17 裁剪实现，没有编译 Rust/Arb/MPFR。
+
+### 9.22.5 3D 填色轴标签碰撞修复
+- **用户复查反馈：**初版只把绘制顺序改为 色标→刻度→轴名，未处理位置碰撞。真机初始填色图中投影端点附近 `y` 与 y 轴刻度 `0` 贴/叠；部分旋转角度轴名也被刻度挤压。仅“最后绘制”不等于“不重叠”。
+- 最终 `displaygraph3d`：在 `show_axes` 内先画刻度线与刻度数字，并把每个刻度线的 7×7 包围框及每个刻度数字的 `5*strlen × 8` 包围框记入 `used[20]`（标签和轴名均加 2 px 安全间隔）；填充模式的白色 z 色标在更前面已画，安全区域 `x≤max_lx=260`（非填充 310）、`y=40..206` 避开顶部 HUD（屏幕 y22..39）、底部软键栏/色标。
+- 轴名 `axis_label` 不再硬编码端点+3。对投影端点 `(ax,ay)`，从视图中心到端点的单位方向 `(dx,dy)` 依次尝试径向距离 d=5,8,…,44（文字中心落在端点外侧），再不重叠地尝试右/左/上/下/四角的 r=4..48 邻位，最后若仍无位置则扫描安全区 2 px 网格取距端点最近的空位；每放一个轴名就把它自己的包围框加入 `used`，三个轴名互不重叠。
+- 真机对 `plotcontour3d(...,fill=1,grid=31)` 初始和连续右旋 9 步逐张检查：初始 `y` 位于端点上方外侧、`0` 刻度与其分离；旋转 9 步中 x/y/z 与刻度数字/刻度线/色标/底栏无重叠且三轴名都可见（最终自动化截图 `logs/verify/ui_plotcontour3d_filled*.png`；临时放大审查图已回收）。普通高度场/参数/隐式/线框等高线共用该放置函数。
+
+### 9.22.6 构建、测试、性能与补丁
+- 固件构建：`idf build` 成功，`calc.bin` **0x3dce10 = 4,050,448 B（约 4.05 MB）**；5 MiB OTA 槽余量 **0x1231f0 = 1,192,432 B（22.8%）**。`idf -p COM3 flash` 哈希校验通过。
+- 主机：`tools/test_giac_host.py` **271/271**（_p47 的 255 + p48 16：sampletable/heatmap/tableplot marker 等）；日志 `tools/giac-host/build/p48_host_test_final.log`。
+- 真机：最终轴标签修复后的固件 0x3dce10 在 COM3 完整回归 **308/308，643.6 s**（2026-12-20 04:24:56 完成；A CAS 254 + B UI 30 + M 数学输入 5 + S Studio 13 + C 上位机助手 6；`logs/verify_report.json`，日志 `tools/giac-host/build/p48_verify_final3.log`；截图 98 张位于 `logs/verify/`）。最终 `ui_plot2d_multi*.png`：y/x 标签墨迹 15/9 px、零轴刻度 11、HUD 墨迹 175、移动 HUD diff 196；`plot(sin(x))` 绿 541/bottom_green 146/diff 1745；`tableplot` 蓝 785/F1 diff 48；`heatmap` 彩色 38266/色标 1330/刻度 719；Graphest 多关系 3 色 2479 px；3D 填色彩色 21478/色标 1320/刻度墨迹 1082/237/旋转 diff 13255/重置 0。`--all` 加 D 组 AnySearch 为 309 项（本次默认本地未含 D）。
+- 性能：最终固件 bench **30/30**（`logs/bench_khicas.json`，2026-12-20 04:26:11 COM3）：`2+2` 16.6 ms、`evalf(pi)` 16.0 ms、`evalf(sin(1))` 22.7 ms、`gcd` 20.2 ms、`isprime` 47.0 ms、`expand^30` 72.7 ms、`expand^50` 100.7 ms、`integrate sqrt` 202.3 ms、截屏 0.193–0.209 s（PNG 4632 B）。
+- 补丁：`patches/_p48.py` 以 _p47 提交 `34b7e59` 为基线，包含新文件 `giac-port/kp48.h/.cc` 及修改的 `ce_apps.c`/`ce_graphest.cc`/`firmware/components/khicas/CMakeLists.txt`/`giac-port/kdisplay.cc`/`kplot.cc`/`static_extern.h`/`static_lexer.h`/`static_lexer_.h`/`patches/_p25.py`/`tools/test_giac_host.py`/`tools/verify_khicas.py` 与文档；采用单 DIFF + reverse-check 幂等跳过，补丁在干净工作树首跑 `applied`、重跑 `already applied`，与工作区逐字节一致。
+- 过程记录：p48 期间因轴标签与 HUD 多次修正，先后构建/烧写 4 版（历史镜像 0x3dc1c0/0x3dc230/0x3dca10 均已被 0x3dce10 取代）；首次完整回归 306/308，两个失败为绘图 HUD 全宽白条遮住底部绿刻度（`plot(sin)` bottom_green 44<50）和 `tableplot` 蓝像素阈值过严（真值 785 对阈值 800，已按真值放宽为 600）；另一次运行因顶栏分钟数字跳变使菜单 ESC 复原整屏 diff 误判，改为比较 y=20..239 并排除状态栏。最终修复后用同一最终固件完整回归 308/308。

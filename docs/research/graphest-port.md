@@ -1,14 +1,15 @@
-# Graphest 裁剪移植与原生高级绘图（_p47）
+# Graphest 裁剪移植与原生高级绘图（_p47，_p48 更新）
 
 > 状态：2026-12-20。Graphest（Rust/GrafEQ 风格关系绘图器）在本项目中**仅作为算法参考与测试表达式来源**；没有编译、链接或运行任何 Rust crate，也没有引入 rug/gmp-mpfr、Arb、FLINT 或 FFTW。ESP32 固件内是一份独立的 C++17 子集 `firmware/components/ce_ui/graphest_core.cc`，使用 IEEE-754 double 区间算术。
 
 ## 1. 入口与交互
 
-- Studio 启动器 3×3 第一页第 9 项 **Graphest**（独立于 KhiCAS 的 `plot`/`plotparam` 图形窗口）。`PageDown/PageUp` 可在第二页的 **Data** 应用间切换。
+- Studio 单页 3×3 启动器首行第 2 项 **Graphest**（独立于 KhiCAS 的 `plot`/`plotparam` 图形窗口）；_p48 同一页还包含首行第 3 项 Data，已取消首页分页与原独立 Themes 应用（主题移入 Settings 第 1 行）。
 - `F1 Edit`：表达式编辑页（字符逐键输入；`Enter` 绘图、`DEL` 退格、`AC` 清空、`Esc` 取消）；解析失败时保留编辑页并显示错误。
-- 绘图页：`F2` 放大、`F3` 缩小、`F4` 切换 8 个内置关系示例、方向键平移、`STO>` 导出 `/storage/graphest.png`（320×240 8-bit 调色板 PNG）、`F5` 退出回启动器。
+- 绘图页：`F2` 放大、`F3` 缩小、`F4` 切换 10 个内置关系示例（_p48 新增 2 个多关系预设）、方向键平移、`STO>` 导出 `/storage/graphest.png`（320×240 8-bit 调色板 PNG）、`F5` 退出回启动器。
+- _p48 起编辑框支持最多 **4 条用分号分隔的关系**（如 `y=sin(x); y=cos(x); y=x/3`），每条关系独立用不同颜色绘制，并增加轴名 x/y、外向刻度线与 x/y 数值刻度；空关系/多余分号忽略，超过 4 条截断。
 - 默认表达式 `x^2+y^2=1`，窗口 `[-3,3]×[-2,2]`；内置示例包括 `sin(x)=cos(y)`、`x^2+y^2<=1`、`abs(x)+abs(y)<2`、`y=sin(x) and y>x/2`、`y>=floor(x)`、`x*y<1`、`0<x<1 and abs(y)<0.5`。
-- 渲染分辨率 160×90 逻辑单元，每单元 2×2 像素填充到 y=34..213；主题底栏沿用 Studio 的 20 px 主题化软键栏。
+- 渲染分辨率 160×90 逻辑单元，每单元 2×2 像素填充到 y=34..213；主题底栏沿用 Studio 的 20 px 主题化软键栏。_p48 的最多 4 张 truth map（每张 144×84 字节，合计约 48 KB）用 `heap_caps_calloc(..., MALLOC_CAP_SPIRAM)` 分配在 PSRAM，退出时 `heap_caps_free`；不能改成 `.bss`/内部 SRAM 静态数组，否则把 KhiCAS 内部空闲压到约 62 KB，32 KB 任务栈创建失败。
 
 ## 2. 核心算法（Tupper SIGGRAPH 2001 思路的精简实现）
 
@@ -21,14 +22,14 @@
 
 - **支持**：二元关系 `= == != < <= > >=`；逻辑 `and or not && || !`；链式比较；实变量 `x,y`；上述初等函数；整数/小数常量；隐式/显式方程与不等式区域；带绝对值/取整/分段式关系（`floor`、`ceil`、`sign`、`min`、`max`）。
 - **不支持/限制**：没有复数变量、参数方程、极坐标或 3D；没有 `gcd`、求和、自定义函数定义；不提供任意精度形式化证明（不是 Arb/GraPH）。区间为 double + nextafter/libm 保守包络，有限分辨率与 1,600,000 节点预算（超预算区域标为不确定），因此极小特征、极窄带或病态定义域可能只显示 `maybe` 或漏检。
-- 显示语义：确定满足区域用绿色，`maybe` 用橙色，背景为主题表面色；坐标轴用主题 muted 色叠加。`GraphestResult` 给出 yes/maybe/none 像素计数与区间求值次数，可做主机单元测试。
+- 显示语义：单关系时确定满足区域用绿色、`maybe` 用橙色；_p48 多关系时各条曲线使用不同高饱和颜色并叠加数值刻度，背景为主题表面色；坐标轴用主题 muted 色叠加。`GraphestResult` 给出 yes/maybe/none 像素计数与区间求值次数，可做主机单元测试。
 - `Graphest` 应用与 KhiCAS 绘图命令共存：KhiCAS 的 `plot`/`plotparam`/`plotpolar`/`plotfield`/`plotode` 继续用 giac 的 Graph2d；Graphest 是高级隐式/不等式绘图的独立 Studio 应用。
 
 ## 4. 源码与测试
 
 - `firmware/components/ce_ui/graphest_core.h`：C 接口 `graphest_check_parse`、`graphest_render`、`GraphestResult`。
 - `firmware/components/ce_ui/graphest_core.cc`：解析器 + 区间算术 + 自适应细分（约 21 KB）。
-- `firmware/components/ce_ui/ce_graphest.cc`：Studio 应用（编辑页、预设、缩放平移、PNG 导出）。
+- `firmware/components/ce_ui/ce_graphest.cc`：Studio 应用（编辑页、最多 4 关系分色、轴名/刻度、10 个预设、缩放平移、PNG 导出，PSRAM truth maps）。
 - `firmware/components/ce_ui/ce_table.cc`：Data 表格应用（5×4 数值表、统计、CSV `/storage/table.csv` 保存/载入）。
 - `tools/verify_khicas.py` 的 S 组覆盖 Graphest 渲染/编辑/不等式/预设/缩放/平移/导出/退出与 Data 表格/CSV；B 组覆盖 KhiCAS 2D 参数/极坐标/ODE/PNG 导出与 3D 填色等高线/色标/刻度。主机 `tools/test_giac_host.py` 不含 GUI 像素测试。
 
