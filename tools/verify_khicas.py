@@ -230,6 +230,154 @@ CAS_CASES = [
     ("变量与函数", "引用变量 a+1", "a+1", "6"),
     ("变量与函数", "函数定义 f(x)", "f(x):=x^2+1", "(x)->x^2+1"),
     ("变量与函数", "函数调用 f(3)", "f(3)", "10"),
+    ("高精度", "evalf(pi,20)", "evalf(pi,20)", "3.1415926535897932385"),
+    ("高精度", "evalf(sqrt(2),20)", "evalf(sqrt(2),20)", "1.4142135623730950488"),
+    ("高精度", "evalf(exp(1),20)", "evalf(exp(1),20)", "2.7182818284590452354"),
+    ("高精度", "evalf(sin(1),20)", "evalf(sin(1),20)", "0.84147098480789650665"),
+    ("高精度", "evalf(ln(2),20)", "evalf(ln(2),20)", "0.69314718055994530942"),
+    ("四元数", "构造与打印", "quaternion(1,2,3,4)", "quaternion(1,2,3,4)"),
+    ("四元数", "i*j=k", "quaternion(0,1,0,0)*quaternion(0,0,1,0)", "quaternion(0,0,0,1)"),
+    ("四元数", "一般乘法", "quaternion(1,2,3,4)*quaternion(1,1,1,1)", "quaternion(-8,2,6,4)"),
+    ("四元数", "共轭", "conj(quaternion(1,2,3,4))", "quaternion(1,-2,-3,-4)"),
+    ("四元数", "模", "abs(quaternion(3,4,0,0))", "5"),
+    ("四元数", "整数幂", "quaternion(1,2,3,4)^2", "quaternion(-28,4,6,8)"),
+    ("四元数", "逆", "inv(quaternion(1,2,3,4))", "quaternion(1/30,-1/15,-1/10,-2/15)"),
+    ("特殊函数", "igamma(1,2)", "igamma(1,2)", "-1/exp(2)+1"),
+    ("特殊函数", "igamma(1,2) 数值", "evalf(igamma(1,2))", "0.864665"),
+    ("线性代数", "svl 对角阵", "svl([[3,0],[0,4]])", "[3.0, 4.0]"),
+    ("线性代数", "svl 一般 2x2", "svl([[1,2],[3,4]])", "[0.365966, 5.46499]"),
+    # giac 2.1.0 / hidden-port upstream functions (see _p40.py)
+    ("特殊函数", "lgamma(5) 符号", "lgamma(5)", "ln(24)"),
+    ("特殊函数", "lgamma(5) 数值", "evalf(lgamma(5))", "3.17805"),
+    ("特殊函数", "ugamma(2,3) 数值", "evalf(ugamma(2,3))", "0.199148"),
+    ("特殊函数", "调和数 H3", "harmonic(3)", "11/6"),
+    ("特殊函数", "广义调和数", "harmonic(2,3)", "49/36"),
+    ("特殊函数", "调和数无穷", "harmonic(2,inf)", "1/6*pi^2"),
+    ("线性代数", "is_matrix 矩阵", "is_matrix([[1,2],[3,4]])", "true"),
+    ("线性代数", "is_matrix 向量", "is_matrix([1,2])", "false"),
+    ("特殊函数", "LambertW(1.0)", "LambertW(1.0)", "0.567143"),
+    ("特殊函数", "LambertW 分支 -1", "LambertW(-0.1,-1)", "-3.57715"),
+    ("微积分", "LambertW 导数", "diff(LambertW(x),x)", "LambertW(x)/x/(1+LambertW(x))"),
+    ("级数", "LambertW 泰勒", "taylor(LambertW(x),x,4,0)", "x-x^2+3/2*x^3-8/3*x^4"),
+    ("高精度", "evalf(LambertW(1),20)", "evalf(LambertW(1),20)", "0.567143290409783873"),
+    ("高精度", "evalf(LambertW(1),50)", "evalf(LambertW(1),50)", "0.56714329040978387299996866221035554975381578718651"),
+    ("高精度", "evalf(LambertW(-1/10),20)", "evalf(LambertW(-1/10),20)", "-0.11183255915896296483"),
+    ("高精度", "evalf(LambertW(-1/10,-1),20)", "evalf(LambertW(-1/10,-1),20)", "-3.5771520639572972184"),
+    # Cephes-backed real Airy and integer-order Bessel functions (_p41.py)
+    ("特殊函数", "Airy_Ai(0)", "Airy_Ai(0)", "0.355028"),
+    ("特殊函数", "Airy_Ai(1)", "Airy_Ai(1)", "0.135292"),
+    ("特殊函数", "Airy_Ai(-1.0)", "Airy_Ai(-1.0)", "0.535561"),
+    ("特殊函数", "Airy_Bi(1)", "Airy_Bi(1)", "1.20742"),
+    ("特殊函数", "Airy_Ai(x) 符号", "Airy_Ai(x)", "Airy_Ai(x)"),
+    ("特殊函数", "BesselJ(0,1)", "BesselJ(0,1)", "0.765198"),
+    ("特殊函数", "BesselJ(1,1)", "BesselJ(1,1)", "0.440051"),
+    ("特殊函数", "BesselJ(3,50)", "BesselJ(3,50)", "0.0927348"),
+    ("特殊函数", "BesselJ(-1,1)", "BesselJ(-1,1)", "-0.440051"),
+    ("特殊函数", "BesselY(0,1)", "BesselY(0,1)", "0.088257"),
+    ("特殊函数", "BesselY(2,10)", "BesselY(2,10)", "-0.00586808"),
+    ("特殊函数", "BesselI(1,1)", "BesselI(1,1)", "0.565159"),
+    ("特殊函数", "BesselI(10,-20)", "BesselI(10,-20)", "3.5402e6"),
+    ("特殊函数", "BesselK(0,1)", "BesselK(0,1)", "0.421024"),
+    ("特殊函数", "BesselK(1,1)", "BesselK(1,1)", "0.601907"),
+    ("特殊函数", "BesselK(10,10)", "BesselK(10,10)", "0.00161426"),
+    ("特殊函数", "BesselK(50,50)", "BesselK(50,50)", "4.00601e-13"),
+    ("特殊函数", "besselJ 小写", "besselJ([1,0])", "0.765198"),
+    ("特殊函数", "besselK 小写", "besselK([1,0])", "0.421024"),
+    ("特殊函数", "BesselJ 符号", "BesselJ(2,x)", "BesselJ(2,x)"),
+    # Cephes misc: Fresnel, Si/Ci, Shi/Chi, Ei/En, Dawson, polylog (_p42.py)
+    ("特殊函数", "FresnelS(1)", "FresnelS(1)", "0.438259"),
+    ("特殊函数", "FresnelC(1)", "FresnelC(1)", "0.779893"),
+    ("特殊函数", "FresnelS(-1)", "FresnelS(-1)", "-0.438259"),
+    ("特殊函数", "Si(1)", "Si(1)", "0.946083"),
+    ("特殊函数", "Ci(1)", "Ci(1)", "0.337404"),
+    ("特殊函数", "Si(-1)", "Si(-1)", "-0.946083"),
+    ("特殊函数", "Shi(1)", "Shi(1)", "1.05725"),
+    ("特殊函数", "Chi(1)", "Chi(1)", "0.837867"),
+    ("特殊函数", "Dawson(1)", "Dawson(1)", "0.53808"),
+    ("特殊函数", "Dawson(-2)", "Dawson(-2)", "-0.30134"),
+    ("特殊函数", "Ei(1)", "Ei(1)", "1.89512"),
+    ("特殊函数", "Ei(-1)", "Ei(-1)", "-0.219384"),
+    ("特殊函数", "expn(1,2)", "expn(1,2)", "0.0489005"),
+    ("特殊函数", "expn(3,0)", "expn(3,0)", "0.5"),
+    ("特殊函数", "polylog(2,0.5)", "polylog(2,0.5)", "0.582241"),
+    ("特殊函数", "polylog(3,0.5)", "polylog(3,0.5)", "0.537213"),
+    ("特殊函数", "polylog(2,-1)", "polylog(2,-1)", "-0.822467"),
+    ("特殊函数", "polylog(3,1)", "polylog(3,1)", "1.20206"),
+    ("特殊函数", "polylog(2,0.9)", "polylog(2,0.9)", "1.29971"),
+    ("特殊函数", "Si 符号", "Si(x)", "Si(x)"),
+    ("特殊函数", "Ci(0) 留符号", "Ci(0)", "Ci(0)"),
+    ("特殊函数", "polylog 实轴 x>1 主分支", "evalf(polylog(2,2))", "2.4674-2.17759*i"),
+    # Cephes ellf: complete/incomplete elliptic integrals and Jacobi functions
+    ("特殊函数", "EllipticK(0.5)", "EllipticK(0.5)", "1.85407"),
+    ("特殊函数", "EllipticK(0.9)", "EllipticK(0.9)", "2.57809"),
+    ("特殊函数", "EllipticE(0.5)", "EllipticE(0.5)", "1.35064"),
+    ("特殊函数", "EllipticE(1)", "EllipticE(1)", "1.0"),
+    ("特殊函数", "EllipticF(pi/3,0.5)", "EllipticF(pi/3,0.5)", "1.14243"),
+    ("特殊函数", "EllipticE(pi/3,0.5)", "EllipticE(pi/3,0.5)", "0.964951"),
+    ("特殊函数", "EllipticF(pi/2,0.5)", "EllipticF(pi/2,0.5)", "1.85407"),
+    ("特殊函数", "JacobiSN(1,0.5)", "JacobiSN(1,0.5)", "0.803002"),
+    ("特殊函数", "JacobiCN(1,0.5)", "JacobiCN(1,0.5)", "0.595977"),
+    ("特殊函数", "JacobiDN(1,0.5)", "JacobiDN(1,0.5)", "0.823161"),
+    ("特殊函数", "JacobiAM(1,0.5)", "JacobiAM(1,0.5)", "0.932315"),
+    ("特殊函数", "JacobiSN(2,0.8)", "JacobiSN(2,0.8)", "0.993275"),
+    ("特殊函数", "JacobiSN(-1,0.5)", "JacobiSN(-1,0.5)", "-0.803002"),
+    ("特殊函数", "JacobiSN(1,0)", "JacobiSN(1,0)", "0.841471"),
+    ("特殊函数", "EllipticK 符号", "EllipticK(x)", "EllipticK(x)"),
+    # _p44: Li logarithmic integral, spline, lsq nonlinear least squares, complex polylog
+    ("特殊函数", "Li(2) 对数积分", "Li(2)", "1.04516"),
+    ("特殊函数", "Li(0.5)", "Li(0.5)", "-0.378671"),
+    ("特殊函数", "Li 列表映射", "Li([2,3])", "[1.04516, 2.16359]"),
+    ("数值计算", "spline 三次样条求值", "spline([0,1,2],[1,3,0],1.5)", "1.96875"),
+    ("数值计算", "spline 多点求值", "spline([0,1,2],[1,3,0],[0.5,1.5])", "[2.46875, 1.96875]"),
+    ("符号代数", "spline 分段多项式", "spline([0,1,2],[1,3,0],x,3)", "[-5/4*x^3+13/4*x+1, 5/4*(x-1)^3-15/4*(x-1)^2-1/2*(x-1)+3]"),
+    ("数值计算", "lsq 线性最小二乘", "lsq([0,1,2],[1,4,7],[1,x])", "[1, 3]"),
+    ("数值计算", "LSQ 大写线性最小二乘", "LSQ([0,1,2],[1,4,7],[1,x])", "[1, 3]"),
+    ("数值计算", "lsq 线性拟合残差", "lsq([u*0+v-1,u*1+v-4,u*2+v-8],[u,v],[0,0])", "[3.5, 0.833333]"),
+    ("数值计算", "lsq 非线性指数拟合", "lsq([u*exp(v*0)-2,u*exp(v*1)-2*exp(1),u*exp(v*2)-2*exp(2)],[u,v],[1,0.5])", "[2.0, 1.0]"),
+    ("数值计算", "lsq Rosenbrock 残差", "lsq([1-u,10*(v-u^2)],[u,v],[-3,2])", "[1.0, 1.0]"),
+    ("特殊函数", "复数 polylog(2,0.5+0.5i)", "evalf(polylog(2,0.5+0.5*i))", "0.453985+0.643767*i"),
+    ("特殊函数", "复数 polylog 3 阶", "evalf(polylog(3,0.5+0.5*i))", "0.48616+0.570077*i"),
+    ("特殊函数", "复数 polylog 大参数", "evalf(polylog(2,2.0+1.0*i))", "1.18669+2.40774*i"),
+    ("特殊函数", "复数 polylog(2,i)", "polylog(2,i)", "-0.205617+0.915966*i"),
+    ("特殊函数", "复数 polylog 负阶", "polylog(-1,0.5+0.5*i)", "-1.0+i"),
+    ("特殊函数", "polylog(1,2) 对数分支", "evalf(polylog(1,2))", "-3.14159*i"),
+    ("特殊函数", "复数 polylog 五阶", "evalf(polylog(5,-4+2*i))", "-3.69814+1.68641*i"),
+    # _p45: complex high-precision evalf (software fixed point on ESP32)
+    ("高精度", "复数 pi+i 15位", "evalf(pi+i,15)", "3.14159265358979+i"),
+    ("高精度", "复数 exp(i) 15位", "evalf(exp(i),15)", "0.54030230586814+0.841470984807897*i"),
+    ("高精度", "复数 ln(-1) 15位", "evalf(ln(-1),15)", "3.14159265358979*i"),
+    ("高精度", "复数 ln(1/2+i/3) 15位", "evalf(ln(1/2+i/3),15)", "-0.509284790497287+0.588002603547568*i"),
+    ("高精度", "复数 asin(1/2+i/3) 15位", "evalf(asin(1/2+i/3),15)", "0.486837051325295+0.368738850932174*i"),
+    ("高精度", "复数 LambertW(-1/2) 15位", "evalf(LambertW(-1/2),15)", "-0.794023632344689+0.770111750510379*i"),
+    ("高精度", "复数倒数 15位", "evalf(1/(3+4*i),15)", "0.12-0.16*i"),
+    ("高精度", "复数复幂 15位", "evalf((1+i)^(2+i),15)", "-0.309743504928494+0.857658012588736*i"),
+    # _p45: spline endpoint inclusion and optional extrapolation
+    ("数值计算", "spline 左端点", "spline([0,1,2],[1,3,0],0,3)", "1"),
+    ("数值计算", "spline 右端点", "spline([0,1,2],[1,3,0],2,3)", "0"),
+    ("数值计算", "spline 区间外 undef", "spline([0,1,2],[1,3,0],-1,3)", "undef"),
+    ("数值计算", "spline 外推 flag=1", "spline([0,1,2],[1,3,0],-1,3,1)", "-1"),
+    ("数值计算", "spline 外推列表", "spline([0,1,2],[1,3,0],[0,1,2,3],3,1)", "[1, 3, 0, -3]"),
+    # _p45: lsq weights, fixed variables and diagnostics
+    ("数值计算", "lsq fixed=[2]", "lsq([1-u,10*(v-u^2)],[u,v],[-3,2],fixed=[2])", "[-1.41119, 2.0]"),
+    ("数值计算", "lsq weights=[1,1,10]", "lsq([u*0+v-1,u*1+v-4,u*2+v-8],[u,v],[0,0],weights=[1,1,10])", "[3.58824, 0.803922]"),
+    ("数值计算", "lsq info 诊断", "lsq([u*0+v-1,u*1+v-4,u*2+v-8],[u,v],[0,0],info=1)[1]", "[1, 7, 0.235702, 0.333333]"),
+    # _p45: deterministic TinyMT32 PRNG, state save/restore, randperm/sample
+    ("随机数", "srand(12345)", "srand(12345)", "12345"),
+    ("随机数", "randstate 保存", "rndst:=randstate()", "[12345, 1195025823, 95432512, 2087333467, -719576929, -1888480786, -59179233, 932445695]"),
+    ("随机数", "srand 后 rand(100) #1", "rand(100)", "80"),
+    ("随机数", "srand 后 rand(100) #2", "rand(100)", "84"),
+    ("随机数", "srand(randstate) 恢复", "srand(rndst)", "[12345, 1195025823, 95432512, 2087333467, -719576929, -1888480786, -59179233, 932445695]"),
+    ("随机数", "恢复后 rand(100) #1", "rand(100)", "80"),
+    ("随机数", "恢复后 rand(100) #2", "rand(100)", "84"),
+    ("随机数", "重置 srand(12345)", "srand(12345)", "12345"),
+    ("随机数", "randseed 查询", "randseed()", "12345"),
+    ("随机数", "固定种子 rand(100) #1", "rand(100)", "80"),
+    ("随机数", "固定种子 rand(100) #2", "rand(100)", "84"),
+    ("随机数", "固定种子 rand(100) #3", "rand(100)", "36"),
+    ("随机数", "randperm(6)", "randperm(6)", "[1, 4, 3, 5, 0, 2]"),
+    ("随机数", "sample 无放回", "sample([1,2,3,4,5],3,false)", "[3, 1, 2]"),
+    ("随机数", "sample 加权有放回", "sample([1,2,3],6,[1,2,3],true)", "[3, 2, 3, 3, 3, 1]"),
+    ("随机数", "固定种子 rand() 浮点", "rand()", "0.304905"),
 ]
 
 
@@ -401,6 +549,73 @@ def run_ui_tests(link):
                (d, green, bottom_green, bar_green, bar_same, len(colors)))
     else:
         record("界面", "绘图 plot(sin(x))", False, str(pinfo))
+
+    # ---- 3b. 3D 曲面绘图（自定义高度场渲染器 + 主题底栏） ----
+    fresh_session(link, "VTEST")
+    base3, _ = link.screenshot()
+    r3 = link.eval("plot3d(sin(x)*cos(y),x=-3..3,y=-3..3,grid=17)", timeout=25)
+    time.sleep(0.9)
+    shots3 = {}
+    shot3, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot3d_initial.png"))
+    shots3["initial"] = shot3
+
+    def _surface_pixels(im3):
+        if im3 is None:
+            return 0
+        cols = im3.convert("RGB").crop((0, 20, 320, 220)).getcolors(1000000) or []
+        return sum(n for n, col in cols if max(col) - min(col) > 30)
+
+    def _bar_theme_ok(im3):
+        if im3 is None:
+            return False
+        rgb = im3.convert("RGB")
+        return (all(rgb.getpixel((x, 220)) == (0, 0, 255) for x in range(0, 320, 17))
+                and all(rgb.getpixel((x, 239)) == (16, 24, 32) for x in range(0, 320, 17)))
+
+    d3 = diff_pixels(base3, shot3) if (base3 is not None and shot3 is not None) else 0
+    surf3 = _surface_pixels(shot3)
+    bar_theme = _bar_theme_ok(shot3)
+    bar_changed = (base3 is not None and shot3 is not None
+                   and diff_pixels(base3, shot3, box=(0, 220, 320, 240)) > 100)
+    ok3a = (r3.get("result") is not None and d3 > 2000 and surf3 > 3000
+            and bar_theme and bar_changed)
+    record("界面", "3D 曲面绘图 plot3d(主题底栏)", ok3a,
+           "diff_px=%d, 彩色曲面px=%d, 底栏主题=%s, 底栏标签更新=%s, 颜色数=%d" %
+           (d3, surf3, bar_theme, bar_changed,
+            len(shot3.convert("RGB").crop((0, 20, 320, 220)).getcolors(1000000) or [])
+            if shot3 is not None else 0))
+
+    for key3, name3, wait3 in (("right", "rotated", 0.6), ("f1", "wire", 0.6),
+                               ("f2", "zoom_in", 0.6), ("f3", "zoom_out", 0.6),
+                               ("f4", "axes_off", 0.6), ("f5", "reset", 0.8)):
+        link.send_key(key3)
+        time.sleep(wait3)
+        im3, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot3d_%s.png" % name3))
+        shots3[name3] = im3
+    rot3, wire3, zin3, zout3, axes3, reset3 = [shots3.get(k) for k in
+        ("rotated", "wire", "zoom_in", "zoom_out", "axes_off", "reset")]
+    d_rot = diff_pixels(shot3, rot3) if (shot3 is not None and rot3 is not None) else 0
+    d_wire = diff_pixels(rot3, wire3) if (rot3 is not None and wire3 is not None) else 0
+    d_zin = diff_pixels(wire3, zin3) if (wire3 is not None and zin3 is not None) else 0
+    d_zout = diff_pixels(zin3, zout3) if (zin3 is not None and zout3 is not None) else 0
+    d_axes = diff_pixels(zout3, axes3) if (zout3 is not None and axes3 is not None) else 0
+    d_reset = diff_pixels(shot3, reset3) if (shot3 is not None and reset3 is not None) else 99999
+    bars_ok = all(_bar_theme_ok(shots3.get(k)) for k in
+                  ("rotated", "wire", "zoom_in", "axes_off"))
+    surf_zoom = _surface_pixels(zin3)
+    link.send_key("exit")
+    time.sleep(0.8)
+    link.drain(0.3)
+    exit3, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot3d_exit.png"))
+    after3 = link.eval("2+2", timeout=10)
+    ok3b = (d_rot > 5000 and d_wire > 1000 and d_zin > 2000 and d_zout > 1000
+            and d_axes > 500 and d_reset == 0 and bars_ok
+            and surf_zoom > surf3 and exit3 is not None
+            and after3.get("result") == "4")
+    record("界面", "3D 旋转/线框/缩放/重置/退出", ok3b,
+           "rot=%d wire=%d zoom+=%d zoom-=%d axes=%d reset=%d, 放大曲面px=%d, 底栏保持=%s, 退出2+2=%s" %
+           (d_rot, d_wire, d_zin, d_zout, d_axes, d_reset, surf_zoom, bars_ok,
+            after3.get("result")))
 
     # ---- 4. 2D 数学编辑器（2D history 默认开启） ----
     link.reset(2.2); link.dismiss_splash(0.8)

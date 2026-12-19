@@ -283,8 +283,32 @@ def main():
     aliases, macros = collect_aliases()
     defs = collect_defs(macros)
     cur = parse_current(aliases, macros)
-    # additive entries from earlier patches (patches/_p19.py)
+    # additive entries from earlier patches (patches/_p19.py, _p39.py)
     cur.setdefault("expand", ('{"expand",0,9,13},', "at_expand,"))
+    # special functions already/partially implemented in the port but absent from the old full table
+    cur.setdefault("igamma", ('{"igamma",0,9,13},', "at_lower_incomplete_gamma,"))
+    cur.setdefault("lgamma", ('{"lgamma",0,9,13},', "at_lgamma,"))
+    cur.setdefault("ugamma", ('{"ugamma",0,9,13},', "at_upper_incomplete_gamma,"))
+    cur.setdefault("harmonic", ('{"harmonic",0,9,13},', "at_harmonic,"))
+    cur.setdefault("is_matrix", ('{"is_matrix",0,9,13},', "at_is_matrix,"))
+    cur.setdefault("LambertW", ('{"LambertW",0,9,13},', "at_LambertW,"))
+    # _p44: Li/spline are defined in kmisc.cc; lsq/LSQ will be registered with the nonlinear/linear implementations.
+    cur.setdefault("Li", ('{"Li",0,9,13},', "at_Li,"))
+    cur.setdefault("spline", ('{"spline",0,9,13},', "at_spline,"))
+    cur.setdefault("lsq", ('{"lsq",0,9,13},', "at_lsq,"))
+    cur.setdefault("LSQ", ('{"LSQ",0,9,13},', "at_LSQ,"))
+    # PRNG helpers added for reproducible state snapshots and permutations.
+    cur.setdefault("randperm", ('{"randperm",0,9,13},', "at_randperm,"))
+    # The upstream full table has a stray turtle-token duplicate for sample;
+    # the active giac command uses the ordinary function token.
+    cur["sample"] = ('{"sample",0,9,13},', "at_sample,")
+    cur.setdefault("randseed", ('{"randseed",0,9,13},', "at_randseed,"))
+    cur.setdefault("randstate", ('{"randstate",0,9,13},', "at_randstate,"))
+    # Cephes misc/ellf commands added by _p42 (Si/Ci/Ei already exist in the full table).
+    for name in ("FresnelC", "FresnelS", "Shi", "Chi", "Dawson", "expn", "polylog",
+                 "EllipticK", "EllipticE", "EllipticF",
+                 "JacobiSN", "JacobiCN", "JacobiDN", "JacobiAM"):
+        cur.setdefault(name, ('{"%s",0,9,13},' % name, "at_%s," % name))
     full = parse_full()
     if not full:
         print("static_lexer_full.h: no entries parsed", file=sys.stderr)

@@ -24,9 +24,16 @@ foreach(f
     first index input_lexer input_parser
     kalg_ext kcsturm kderive kdesolve kezgcd kgauss kgausspol kgen khelp
     kidentificateur kifactor kintg kintgab klin kmaple kmisc kmodfactor kmodpoly
-    kdisplay kmoyal kpermu kplot kprog krisch krpn kseries ksolve ksubst ksym2poly
-    ksymbolic kthreaded kti89 kunary kusual kvecteur kglobal)
+    kdisplay kmoyal kpermu kplot kplot3d kprog krisch krpn kseries ksolve ksubst ksym2poly
+    ksymbolic kthreaded kti89 kunary kusual kvecteur kglobal khighprec quater tinymt32
+    kcephes_more klsq)
   list(APPEND srcs "${root}/giac-port/${f}.cc")
+endforeach()
+# Trimmed Netlib Cephes: real double Airy Ai/Bi and integer-order Bessel.
+foreach(f airy j0 j1 jn jv yn i0 i1 iv k0 k1 kn hyperg gamma polevl chbevl cephes_giac
+    dawsn ei expn fac fresnl polylog shichi sici spence zetac
+    ellie ellik ellpe ellpj ellpk cpolylog lmdif)
+  list(APPEND srcs "${root}/giac-port/cephes/${f}.c")
 endforeach()
 file(GLOB TM_SRCS "${root}/ti-ce-main/src/tommath/*.c")
 list(APPEND srcs ${TM_SRCS}

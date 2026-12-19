@@ -94,7 +94,7 @@ inline double giac_log(double d){
 
 #include <stdexcept>
 #include "help.h"
-#if !defined(FXCG) && !defined TICE// !defined(GIAC_HAS_STO_38) // && !defined(ConnectivityKit) && !defined(BESTA_OS)
+#if !defined(FXCG) && (!defined(TICE) || defined(ESP32_PORT))
 #include "tinymt32.h"
 #endif
 
@@ -582,11 +582,12 @@ throw(std::runtime_error("Stopped by user interruption.")); \
     parser_lexer _pl;
     int _prog_eval_level_val ;
     int _eval_level;
-#if defined(FXCG) || defined TICE || defined(ESP32_PORT) // defined(GIAC_HAS_STO_38) || defined(ConnectivityKit)
+#if (defined(FXCG) || defined(TICE)) && !defined(ESP32_PORT)
     unsigned int _rand_seed;
 #else
     tinymt32_t _rand_seed;
 #endif
+    unsigned int _rand_last_seed;
     thread_param * _thread_param_ptr;
 #ifdef HAVE_LIBPTHREAD
     pthread_mutex_t * _mutexptr,* _mutex_eval_status_ptr ;
@@ -850,7 +851,7 @@ throw(std::runtime_error("Stopped by user interruption.")); \
   // void eval_level(int b,GIAC_CONTEXT);
   thread_param * thread_param_ptr(const context * contextptr);
 
-#if defined(FXCG) || defined TICE || defined(ESP32_PORT) // defined(GIAC_HAS_STO_38) || defined(ConnectivityKit)
+#if (defined(FXCG) || defined(TICE)) && !defined(ESP32_PORT)
   unsigned int & rand_seed(GIAC_CONTEXT);
 #else
   tinymt32_t * rand_seed(GIAC_CONTEXT);
@@ -858,6 +859,12 @@ throw(std::runtime_error("Stopped by user interruption.")); \
   void rand_seed(unsigned int b,GIAC_CONTEXT);
   int giac_rand(GIAC_CONTEXT);
   int std_rand(); // a congruential random generator without context
+  unsigned int rand_seed_value(GIAC_CONTEXT);
+  double giac_rand_uniform(GIAC_CONTEXT);
+  int giac_rand_below(int n,GIAC_CONTEXT);
+  unsigned int seed_random_from_entropy(GIAC_CONTEXT);
+  void rand_state_get(unsigned int out[8],GIAC_CONTEXT);
+  void rand_state_set(const unsigned int in[8],GIAC_CONTEXT);
 
   int & prog_eval_level_val(GIAC_CONTEXT);
   void prog_eval_level_val(int b,GIAC_CONTEXT);

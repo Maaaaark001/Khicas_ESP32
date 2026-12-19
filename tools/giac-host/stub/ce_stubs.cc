@@ -3,6 +3,7 @@
 // does not use: the calculator has its own UI (sim/calc_ui.c) and its own renderer
 // (cas_render.c). Defining them lets the link complete so the code size is real.
 #include "giacPCH.h"
+#include <cstdlib>
 #include <streambuf>
 
 namespace {
@@ -22,6 +23,10 @@ null_buf s_null_buf;
 // big-integer allocation step; 0 means "not interrupted".
 extern "C" int ctrl_c_interrupted(int) { return 0; }
 
+// ESP32_PORT small-object hooks (firmware maps these to PSRAM/alloc_hot).
+extern "C" void *giac_small_alloc(size_t n) { return std::malloc(n); }
+extern "C" void giac_small_free(void *p) { std::free(p); }
+
 // TI CE screen refresh; the real UI redraws on its own schedule.
 // console.h declares it inside extern "C", so it must be defined that way too.
 extern "C" void dConsoleRedraw(void) {}
@@ -30,10 +35,8 @@ namespace giac {
 
 my_ostream my_cerr(&s_null_buf);
 
-matrice extractmatricefromsheet(const matrice & m, bool) { return m; }
-bool iscell(const gen &, int &, int &, GIAC_CONTEXT) { return false; }
-void makespreadsheetmatrice(vecteur &, GIAC_CONTEXT) {}
-gen _scatterplot(const gen &, GIAC_CONTEXT) { return gen(0); }
+// The spreadsheet functions and _scatterplot now come from kvecteur.cc and
+// kmisc.cc because the host build defines WITH_SHEET and WITH_PLOT.
 
 } // namespace giac
 

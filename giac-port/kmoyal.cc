@@ -33,6 +33,17 @@ using namespace std;
 #include <gsl/gsl_sf_erf.h>
 #endif
 
+// Trimmed Netlib Cephes backend (giac-port/cephes) for real Airy and
+// integer-order Bessel functions.
+extern "C" {
+  double cephes_giac_airy_ai(double);
+  double cephes_giac_airy_bi(double);
+  double cephes_giac_bessel_j(int, double);
+  double cephes_giac_bessel_y(int, double);
+  double cephes_giac_bessel_i(int, double);
+  double cephes_giac_bessel_k(int, double);
+}
+
 #ifndef NO_NAMESPACE_GIAC
 namespace giac {
 #endif // ndef NO_NAMESPACE_GIAC
@@ -886,7 +897,7 @@ namespace giac {
     if (P>=1)
       return n;
     if (n>1000)
-      return binomial_icdf(n,P,double(giac_rand(contextptr))/rand_max2,contextptr);
+      return binomial_icdf(n,P,giac_rand_uniform(contextptr),contextptr);
     int ok=0;
     P*=rand_max2;
     for (int i=0;i<n;++i){
@@ -1026,7 +1037,7 @@ namespace giac {
   // randpoisson(lambda) returns k>0 with proba poisson(lambda,k)
   gen randpoisson(double lambda,GIAC_CONTEXT){
     if (lambda>700)
-      return poisson_icdf(lambda,double(giac_rand(contextptr))/rand_max2,contextptr);
+      return poisson_icdf(lambda,giac_rand_uniform(contextptr),contextptr);
     int k=0;
     if (lambda<200){
       double seuil=std::exp(-lambda);
@@ -2387,6 +2398,154 @@ namespace giac {
       return undef;
     return (*icdf_static)[n-1];
   }
+
+
+  // harmonic number H_n^(e) = sum_{k=1}^n 1/k^e, ported from giac 2.1.0 moyal.cc
+  gen _harmonic(const gen & g,GIAC_CONTEXT){
+    if ( g.type==_STRNG && g.subtype==-1) return  g;
+    gen e=1;
+    gen n=g;
+    if (g.type==_VECT && g.subtype==_SEQ__VECT && g._VECTptr->size()==2){
+      e=g._VECTptr->front();
+      n=g._VECTptr->back();
+    }
+    if (n==plus_inf)
+      return Zeta(e,contextptr);
+    if (!is_integral(n))
+      return symbolic(at_harmonic,g);
+    if (is_greater(0,n,contextptr) || is_greater(n,1e7,contextptr))
+      return gendimerr(contextptr);
+    gen res=1;
+    for (int k=2;k<=n.val;++k){
+      res += plus_one/pow(gen(k),e,contextptr);
+    }
+    return res;
+  }
+  static const char _harmonic_s []="harmonic";
+  static define_unary_function_eval (__harmonic,&_harmonic,_harmonic_s);
+  define_unary_function_ptr5( at_harmonic ,alias_at_harmonic,&__harmonic,0,true);
+
+  // Airy Ai/Bi via the trimmed Cephes double-precision backend.
+  gen Airy_Ai(const gen & x,GIAC_CONTEXT){
+    gen e=x.evalf(1,contextptr);
+    if (e.type==_DOUBLE_)
+      return gen(cephes_giac_airy_ai(e._DOUBLE_val));
+    return symbolic(at_Airy_Ai,x);
+  }
+  gen _Airy_Ai(const gen & args,GIAC_CONTEXT){
+    if (args.type==_STRNG && args.subtype==-1) return args;
+    return apply(args,Airy_Ai,contextptr);
+  }
+  static const char _Airy_Ai_s []="Airy_Ai";
+  static define_unary_function_eval (__Airy_Ai,&_Airy_Ai,_Airy_Ai_s);
+  define_unary_function_ptr5( at_Airy_Ai ,alias_at_Airy_Ai,&__Airy_Ai,0,true);
+
+  gen Airy_Bi(const gen & x,GIAC_CONTEXT){
+    gen e=x.evalf(1,contextptr);
+    if (e.type==_DOUBLE_)
+      return gen(cephes_giac_airy_bi(e._DOUBLE_val));
+    return symbolic(at_Airy_Bi,x);
+  }
+  gen _Airy_Bi(const gen & args,GIAC_CONTEXT){
+    if (args.type==_STRNG && args.subtype==-1) return args;
+    return apply(args,Airy_Bi,contextptr);
+  }
+  static const char _Airy_Bi_s []="Airy_Bi";
+  static define_unary_function_eval (__Airy_Bi,&_Airy_Bi,_Airy_Bi_s);
+  define_unary_function_ptr5( at_Airy_Bi ,alias_at_Airy_Bi,&__Airy_Bi,0,true);
+
+  // kind=0: BesselI, 1: BesselJ, 2: BesselK, 3: BesselY.
+  gen Bessel(const gen & g,int kind,GIAC_CONTEXT){
+    int n; gen x,a;
+    if (!find_n_x(g,n,x,a))
+      return gensizeerr(contextptr);
+    gen e=x.evalf(1,contextptr);
+    if (e.type==_DOUBLE_){
+      double d=e._DOUBLE_val;
+      switch (kind){
+      case 0: return gen(cephes_giac_bessel_i(n,d));
+      case 1: return gen(cephes_giac_bessel_j(n,d));
+      case 2: return gen(cephes_giac_bessel_k(n,d));
+      case 3: return gen(cephes_giac_bessel_y(n,d));
+      }
+    }
+    gen gn=gen(makevecteur(n,x),_SEQ__VECT);
+    switch (kind){
+    case 0: return symbolic(at_BesselI,gn);
+    case 1: return symbolic(at_BesselJ,gn);
+    case 2: return symbolic(at_BesselK,gn);
+    case 3: return symbolic(at_BesselY,gn);
+    }
+    return gensizeerr(gettext("Bessel"));
+  }
+  gen bessel(const gen & g,int kind,GIAC_CONTEXT){
+    if (g.type==_VECT && g._VECTptr->size()>=2)
+      return Bessel(makesequence(g[1],g[0]),kind,contextptr);
+    return gensizeerr(contextptr);
+  }
+  gen _BesselI(const gen & g,GIAC_CONTEXT){
+    if (g.type==_STRNG && g.subtype==-1) return g;
+    return Bessel(g,0,contextptr);
+  }
+  static const char _BesselI_s []="BesselI";
+  static define_unary_function_eval (__BesselI,&_BesselI,_BesselI_s);
+  define_unary_function_ptr5( at_BesselI ,alias_at_BesselI,&__BesselI,0,true);
+
+  gen _BesselJ(const gen & g,GIAC_CONTEXT){
+    if (g.type==_STRNG && g.subtype==-1) return g;
+    return Bessel(g,1,contextptr);
+  }
+  static const char _BesselJ_s []="BesselJ";
+  static define_unary_function_eval (__BesselJ,&_BesselJ,_BesselJ_s);
+  define_unary_function_ptr5( at_BesselJ ,alias_at_BesselJ,&__BesselJ,0,true);
+
+  gen _BesselK(const gen & g,GIAC_CONTEXT){
+    if (g.type==_STRNG && g.subtype==-1) return g;
+    return Bessel(g,2,contextptr);
+  }
+  static const char _BesselK_s []="BesselK";
+  static define_unary_function_eval (__BesselK,&_BesselK,_BesselK_s);
+  define_unary_function_ptr5( at_BesselK ,alias_at_BesselK,&__BesselK,0,true);
+
+  gen _BesselY(const gen & g,GIAC_CONTEXT){
+    if (g.type==_STRNG && g.subtype==-1) return g;
+    return Bessel(g,3,contextptr);
+  }
+  static const char _BesselY_s []="BesselY";
+  static define_unary_function_eval (__BesselY,&_BesselY,_BesselY_s);
+  define_unary_function_ptr5( at_BesselY ,alias_at_BesselY,&__BesselY,0,true);
+
+  gen _besselI(const gen & g,GIAC_CONTEXT){
+    if (g.type==_STRNG && g.subtype==-1) return g;
+    return bessel(g,0,contextptr);
+  }
+  static const char _besselI_s []="besselI";
+  static define_unary_function_eval (__besselI,&_besselI,_besselI_s);
+  define_unary_function_ptr5( at_besselI ,alias_at_besselI,&__besselI,0,true);
+
+  gen _besselJ(const gen & g,GIAC_CONTEXT){
+    if (g.type==_STRNG && g.subtype==-1) return g;
+    return bessel(g,1,contextptr);
+  }
+  static const char _besselJ_s []="besselJ";
+  static define_unary_function_eval (__besselJ,&_besselJ,_besselJ_s);
+  define_unary_function_ptr5( at_besselJ ,alias_at_besselJ,&__besselJ,0,true);
+
+  gen _besselK(const gen & g,GIAC_CONTEXT){
+    if (g.type==_STRNG && g.subtype==-1) return g;
+    return bessel(g,2,contextptr);
+  }
+  static const char _besselK_s []="besselK";
+  static define_unary_function_eval (__besselK,&_besselK,_besselK_s);
+  define_unary_function_ptr5( at_besselK ,alias_at_besselK,&__besselK,0,true);
+
+  gen _besselY(const gen & g,GIAC_CONTEXT){
+    if (g.type==_STRNG && g.subtype==-1) return g;
+    return bessel(g,3,contextptr);
+  }
+  static const char _besselY_s []="besselY";
+  static define_unary_function_eval (__besselY,&_besselY,_besselY_s);
+  define_unary_function_ptr5( at_besselY ,alias_at_besselY,&__besselY,0,true);
 
 
 #ifndef NO_NAMESPACE_GIAC

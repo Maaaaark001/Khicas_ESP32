@@ -53,6 +53,7 @@ using namespace std;
 #include "sparse.h"
 #include "input_parser.h"
 #include "giacintl.h"
+#include "highprec.h"
 #ifdef VISUALC
 #include <float.h>
 #endif
@@ -7251,8 +7252,12 @@ double my_tan(double arg){
   gen _evalf(const gen & a,int ndigits,GIAC_CONTEXT){
     int save_decimal_digits=decimal_digits(contextptr);
 #ifndef HAVE_LIBMPFR
-    if (ndigits>14)
+    if (ndigits>14){
+      gen hp;
+      if (hp_evalf(a,ndigits,hp,contextptr))
+        return hp;
       return gensizeerr(gettext("Longfloat library not available"));
+    }
 #endif
     set_decimal_digits(ndigits,contextptr);
     gen res=a.evalf(1,contextptr); 
@@ -9777,6 +9782,129 @@ double my_tan(double arg){
   const unary_function_ptr * const inequality_tab=(const unary_function_ptr * const)inequality_tab_alias;
   // if you add functions to solve_fcns, modify the second argument of solve_fcns_v to reflect the number of functions in the array
   const alias_type  solve_fcns_tab_alias[]={  (const alias_type)&__exp, (const alias_type)&__ln, (const alias_type)&__sin, (const alias_type)&__cos, (const alias_type)&__tan, (const alias_type)&__asin, (const alias_type)&__acos, (const alias_type)&__atan, (const alias_type)&__sinh, (const alias_type)&__cosh, (const alias_type)&__tanh, (const alias_type)&__asinh, (const alias_type)&__acosh, (const alias_type)&__atanh,0};
+  // LambertW branches ported from giac 2.1.0 (moyal.cc / usual.cc).
+  // Numerical evaluation covers double and complex-double arguments; no MPFR path.
+  static complex<double> LambertW(complex<double> z,int n=0){
+    if (z==0) return z;
+    if (std::isnan(z.real()) || std::isnan(z.imag()))
+      return z;
+    if (std::isinf(z.real()) && z.real()>0)
+      return 703.217754008;
+    complex<double> w=2.0*(M_E*z+1.0);
+    if (std::abs(w)<1e-13)
+      return -1.0;
+    if (std::abs(w)<0.1 && (n==0 || (n==1 && z.imag()<0) || (n==-1 && z.imag()>0))){
+      w=std::sqrt(w);
+      if (n==0) w=-1.0+w*(1.0+w*(-1./3.+w*11./72.));
+      if (n==1 || n==-1) w=-1.0+w*(-1.0+w*(-1./3.-w*11./72.));
+    } else {
+      if (z.imag()==0 && z.real()<1 && w.real()>0 && (n==0 || n==-1)){
+        w=1;
+        if (n==-1 && z.real()<0){
+          double lnw=std::log(-z.real());
+          double lnlnw=std::log(-lnw);
+          w=lnw-lnlnw+lnlnw/lnw;
+        }
+      } else {
+        w=std::log(z)+2.0*n*complex<double>(0,M_PI);
+        if (std::abs(z)>=3)
+          w=w-std::log(w);
+      }
+    }
+    if (n==0 && std::abs(z-.5)<=.5)
+      w=(0.35173371*(0.1237166+7.061302897*z))/(2.+0.827184*(1.+2.*z));
+    if (n==-1 && std::abs(z-.5)<.5)
+      w=-((complex<double>(2.2591588985,4.22096)*(complex<double>(-14.073271,-33.767687754)*z-complex<double>(12.7127,-19.071643)*(1.+2.*z)))/(2.-complex<double>(17.23103,-10.629721)*(1.+2.*z)));
+    if (z.imag()==0 && w.imag()==0){
+      double Z=z.real(),W=w.real();
+      for (int count=1;count<SOLVER_MAX_ITERATE;++count){
+        double expw=std::exp(W),wexpwz=W*expw-Z,w1=W+1.0;
+        double wnext=W-wexpwz/(w1*expw-(W+2.0)*wexpwz/w1/2.0);
+        if (std::abs(wnext-W)<1e-13*count*std::abs(W))
+          return wnext;
+        W=wnext;
+      }
+      return W;
+    }
+    for (int count=1;count<SOLVER_MAX_ITERATE;++count){
+      complex<double> expw=std::exp(w),wexpwz=w*expw-z,w1=w+1.0;
+      complex<double> wnext=w-wexpwz/(w1*expw-(w+2.0)*wexpwz/w1/2.0);
+      if (std::abs(wnext-w)<1e-13*(1.0+std::abs(w)))
+        return wnext;
+      w=wnext;
+    }
+    return w;
+  }
+
+  static gen _LambertW(const gen & args,GIAC_CONTEXT){
+    if (args.type==_VECT && args._VECTptr->size()==2){
+      gen x=args._VECTptr->front(),n=args._VECTptr->back();
+      if (n.type==_REAL)
+        n=_floor(n,contextptr);
+      if (!is_integral(n))
+        return gensizeerr(contextptr);
+      if (x==0)
+        return n==0 ? gen(0) : minus_inf;
+      if (x.type==_DOUBLE_){
+        complex<double> w=LambertW(complex<double>(x._DOUBLE_val,0),n.val);
+        return gen(w.real(),w.imag());
+      }
+      if (x.type==_CPLX && x._CPLXptr->type==_DOUBLE_ && (x._CPLXptr+1)->type==_DOUBLE_){
+        complex<double> w=LambertW(complex<double>(x._CPLXptr->_DOUBLE_val,(x._CPLXptr+1)->_DOUBLE_val),n.val);
+        return gen(w.real(),w.imag());
+      }
+    } else {
+      if (args.type==_DOUBLE_){
+        complex<double> w=LambertW(complex<double>(args._DOUBLE_val,0));
+        return gen(w.real(),w.imag());
+      }
+      if (args.type==_CPLX && args._CPLXptr->type==_DOUBLE_ && (args._CPLXptr+1)->type==_DOUBLE_){
+        complex<double> w=LambertW(complex<double>(args._CPLXptr->_DOUBLE_val,(args._CPLXptr+1)->_DOUBLE_val));
+        return gen(w.real(),w.imag());
+      }
+      if (args==0 || args==plus_inf) return args;
+      if (args==symbolic(at_exp,1)) return 1;
+      if (args==2*symb_ln(2) || args==symb_ln(4)) return symb_ln(2);
+      if (-inv(args,contextptr)==symbolic(at_exp,1)) return -1;
+    }
+    return symbolic(at_LambertW,args);
+  }
+
+  static gen taylor_LambertW (const gen & lim_point,const int ordre,const unary_function_ptr & f, int direction,gen & shift_coeff,GIAC_CONTEXT){
+    if (ordre<0)
+      return 0;
+    if (lim_point==0){
+      shift_coeff=1;
+      gen fact=1;
+      vecteur v;
+      for (int i=1;i<=ordre;++i){
+        fact=gen(i)*fact;
+        v.push_back(pow(gen(-i),gen(i-1),contextptr)/fact);
+      }
+      return v;
+    }
+    if (!is_inf(lim_point))
+      return taylor(lim_point,ordre,f,0,shift_coeff,contextptr);
+    shift_coeff=0; return undef;
+  }
+
+  static gen d_LambertW(const gen & args,GIAC_CONTEXT){
+    if (args==0) return 1;
+    gen w=_LambertW(args,contextptr);
+    if (args.type==_VECT)
+      return w/args[0]/(1+w);
+    return w/args/(1+w);
+  }
+  define_partial_derivative_onearg_genop( D_at_LambertW," D_at_LambertW",&d_LambertW);
+
+  static const char _LambertW_s []="LambertW";
+#ifdef GIAC_HAS_STO_38
+  static define_unary_function_eval_taylor( __LambertW,&_LambertW,(size_t)&D_at_LambertWunary_function_ptr,&taylor_LambertW,_LambertW_s);
+#else
+  static define_unary_function_eval_taylor( __LambertW,&_LambertW,D_at_LambertW,&taylor_LambertW,_LambertW_s);
+#endif
+  define_unary_function_ptr5( at_LambertW ,alias_at_LambertW,&__LambertW,0,true);
+
   const unary_function_ptr * const solve_fcns_tab = (const unary_function_ptr * const)solve_fcns_tab_alias;
 
 #if defined(XLIGHT) && !defined(ESP32_PORT)

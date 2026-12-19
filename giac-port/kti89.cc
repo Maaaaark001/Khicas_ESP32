@@ -266,7 +266,7 @@ namespace giac {
     for (unsigned int i=0;i<w.size();++i)
       w[i]=i;
     for (int i=0;i<dim;++i){
-      int tmp=int((double(giac_rand(contextptr))*w.size())/rand_max2);
+      int tmp=int(giac_rand_uniform(contextptr)*w.size());
       res[i]=w[tmp];
       w.erase(w.begin()+tmp);
     }

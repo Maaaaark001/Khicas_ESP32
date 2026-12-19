@@ -74,6 +74,7 @@ inline bool is_graphe(const giac::gen &g,std::string &disp_out,const giac::conte
 #include "graphtheory.h"
 #endif
 #include "giacintl.h"
+#include "highprec.h"
 #ifdef RTOS_THREADX
 extern "C" uint32_t mainThreadStack[];
 #endif
@@ -1558,9 +1559,20 @@ namespace giac {
 #else
       __CPLXptr = new_ref_complex(a,b);
 #endif
-      type =_CPLX;
-      subtype= (a.type==_DOUBLE_) + (b.type==_DOUBLE_)*2;
-    }
+    type =_CPLX;
+    subtype= (a.type==_DOUBLE_) + (b.type==_DOUBLE_)*2;
+  }
+  }
+  gen make_complex_gen(const gen & re,const gen & im){
+    gen z;
+#ifdef SMARTPTR64
+    *((ulonglong *) &z) = ulonglong(new ref_complex(re,im)) << 16;
+#else
+    z.__CPLXptr = new_ref_complex(re,im);
+#endif
+    z.type = _CPLX;
+    z.subtype = 0;
+    return z;
   }
   gen::gen(const complex<double> & c) {
 #ifdef SMARTPTR64
@@ -2233,12 +2245,10 @@ namespace giac {
     return true;
   }
 
-#if 0
   static bool in_eval_user(const gen & g,gen & evaled,int level,GIAC_CONTEXT){
     evaled=g._USERptr->eval(level,contextptr);
     return true;
   }
-#endif
   
   static bool in_eval_func(const gen & g,gen * evaledptr,GIAC_CONTEXT){
     if (0 && rpn_mode(contextptr) && (history_out(contextptr).size()>=unsigned(g.subtype)))
@@ -2458,7 +2468,7 @@ namespace giac {
 	  evaled=sptr->eval(level,contextptr);
 	return true;
       }
-      //case _USER: return in_eval_user(*this,evaled,level,contextptr);
+    case _USER: return in_eval_user(*this,evaled,level,contextptr);
     case _MOD:
       return in_eval_mod(*this,evaled,level,contextptr);
     case _FUNC:
@@ -2717,7 +2727,7 @@ namespace giac {
     case _CPLX: 
       evaled=gen(_CPLXptr->evalf(level,contextptr),(_CPLXptr+1)->evalf(level,contextptr));
       return true;
-      // case _USER: evaled=_USERptr->evalf(level,contextptr); return true;
+    case _USER: evaled=_USERptr->evalf(level,contextptr); return true;
     case _IDNT:
       if (strcmp(_IDNTptr->id_name,string_pi)==0){
 	evaled=m_pi(contextptr);
@@ -3128,7 +3138,7 @@ namespace giac {
       return gen(_VECTconj(*_VECTptr,contextptr),subtype);
     case _MAP:
       return apply(*this,giac_conj,contextptr);
-      //case _USER: return _USERptr->conj(contextptr);
+    case _USER: return _USERptr->conj(contextptr);
     case _IDNT: 
       if (is_assumed_real(*this,contextptr))
 	return *this;
@@ -3603,7 +3613,7 @@ namespace giac {
 	}
       }
       break;
-      // case _USER:r=g._USERptr->re(contextptr); i=g._USERptr->im(contextptr); break;
+    case _USER:r=g._USERptr->re(contextptr); i=g._USERptr->im(contextptr); break;
     case _FRAC:
       r=frac_reim(g._FRACptr->num,g._FRACptr->den,true,contextptr);
       i=frac_reim(g._FRACptr->num,g._FRACptr->den,false,contextptr);
@@ -3739,7 +3749,7 @@ namespace giac {
 	return symb_re(*_SYMBptr,contextptr);
       else
 	return (symbolic_re(*this));
-      //case _USER: return _USERptr->re(contextptr);
+    case _USER: return _USERptr->re(contextptr);
     case _FRAC:
       return frac_reim(_FRACptr->num,_FRACptr->den,true,contextptr);
     case _MOD:
@@ -3851,7 +3861,7 @@ namespace giac {
 	return symb_im(*_SYMBptr,contextptr); 
       else
 	return (symbolic_im(*this));
-      //case _USER: return _USERptr->im(contextptr);
+    case _USER: return _USERptr->im(contextptr);
     case _FRAC:
       return frac_reim(_FRACptr->num,_FRACptr->den,false,contextptr);
     case _MOD:
@@ -4009,7 +4019,7 @@ namespace giac {
       if (is_equal(a))
 	return apply_to_equal(a,abs,contextptr);
       return symb_abs(*a._SYMBptr,contextptr);
-      //case _USER: return a._USERptr->abs(contextptr);
+    case _USER: return a._USERptr->abs(contextptr);
     case _FRAC:
       if (is_integer(a._FRACptr->num) && is_integer(a._FRACptr->den))
 	return fraction(abs(a._FRACptr->num,contextptr),abs(a._FRACptr->den,contextptr));
@@ -4143,7 +4153,7 @@ namespace giac {
       // if ( is_zero(im(a,contextptr),contextptr) || (evalf(a,eval_level(contextptr),contextptr).type==_CPLX) )
 	return arg_CPLX(a,contextptr);
 	// return new symbolic(at_arg,a);
-	//case _USER:return a._USERptr->arg(contextptr);
+    case _USER:return a._USERptr->arg(contextptr);
     case _FRAC:
       return arg(a._FRACptr->num*conj(a._FRACptr->den,contextptr),contextptr);
     default:
@@ -4257,7 +4267,7 @@ namespace giac {
       if (*(a._MODptr+1)==b) // avoid e.g. 7 % 5 % 5
 	return a;
     }
-    //if (a.type==_USER)return a;
+    if (a.type==_USER)return a;
     if (is_exactly_zero(b)) 
       return a;
     gen res=makemodquoted(0,0);
@@ -4564,8 +4574,8 @@ namespace giac {
 	return spadd(*a._SPOL1ptr,gen2spol1(b),contextptr);
       if (b.type==_SPOL1)
 	return spadd(gen2spol1(a),*b._SPOL1ptr,contextptr);
-      //if (a.type==_USER)return (*a._USERptr)+b;
-      //if (b.type==_USER)return (*b._USERptr)+a;
+      if (a.type==_USER)return (*a._USERptr)+b;
+      if (b.type==_USER)return (*b._USERptr)+a;
     }
     return sym_add(a,b,contextptr);
   }
@@ -5149,8 +5159,8 @@ namespace giac {
 	return spsub(*a._SPOL1ptr,gen2spol1(b),contextptr);
       if (b.type==_SPOL1)
 	return spsub(gen2spol1(a),*b._SPOL1ptr,contextptr);
-      //if (a.type==_USER)return (*a._USERptr)-b;
-      //if (b.type==_USER)return (-b)+a;
+      if (a.type==_USER)return (*a._USERptr)-b;
+      if (b.type==_USER)return (-b)+a;
       if (a.type==_STRNG)
 	return a;
       return sym_sub(a,b,contextptr);
@@ -5386,7 +5396,7 @@ namespace giac {
       return -(*a._POLYptr);
     case _EXT:
       return algebraic_EXTension(-(*a._EXTptr),*(a._EXTptr+1));
-      //case _USER:return -(*a._USERptr);
+    case _USER:return -(*a._USERptr);
     case _MOD:
       return makemod(-*a._MODptr,*(a._MODptr+1));
     case _FRAC:
@@ -5951,8 +5961,8 @@ namespace giac {
 	return spmul(*a._SPOL1ptr,gen2spol1(b),contextptr);
       if (b.type==_SPOL1)
 	return spmul(gen2spol1(a),*b._SPOL1ptr,contextptr);
-      //if (a.type==_USER)return (*a._USERptr)*b;
-      //if (b.type==_USER)return (*b._USERptr)*a;      
+      if (a.type==_USER)return (*a._USERptr)*b;
+      if (b.type==_USER)return (*b._USERptr)*a;
       if (a.type==_STRNG || b.type==_STRNG)
 	return gensizeerr(contextptr);
       return sym_mult(a,b,contextptr);
@@ -6316,6 +6326,8 @@ namespace giac {
       return pow(*base._FRACptr,exponent.val);
     case _EXT__INT_: case _MOD__INT_: case _VECT__INT_: 
       return pow(base,exponent.val);
+    case _USER__INT_:
+      return pow_iterative(base,exponent,contextptr);
     case _MOD__ZINT:
       return makemod(powmod(*base._MODptr,exponent,*(base._MODptr+1)),*(base._MODptr+1));
     default:
@@ -6444,7 +6456,7 @@ namespace giac {
 	  return symb_prog3(var1,0,pow(res1,res2,contextptr));
       }
       if (exponent.type==_ZINT){
-	//if (base.type==_USER)return pow_iterative(base,exponent,contextptr);
+	if (base.type==_USER)return pow_iterative(base,exponent,contextptr);
 	return exp(exponent*log(base,contextptr),contextptr);
       }
       return symb_pow(base,exponent);
@@ -6859,7 +6871,7 @@ namespace giac {
       return inv_EXT(a);
     case _SPOL1:
       return spdiv(gen2spol1(1),*a._SPOL1ptr,contextptr);
-      //case _USER:return a._USERptr->inv();
+    case _USER:return a._USERptr->inv();
     case _MOD:
       return modinv(a);
     case _FRAC:
@@ -7378,8 +7390,8 @@ namespace giac {
 	return spdiv(*a._SPOL1ptr,gen2spol1(b),contextptr);
       if (b.type==_SPOL1)
 	return spdiv(gen2spol1(a),*b._SPOL1ptr,contextptr);      
-      //if (a.type==_USER && b.type!=_USER)return (*a._USERptr)/b;
-      //if (a.type==_USER || b.type==_USER) return a*inv(b,contextptr);
+      if (a.type==_USER && b.type!=_USER)return (*a._USERptr)/b;
+      if (a.type==_USER || b.type==_USER) return a*inv(b,contextptr);
       if (a.type==_FRAC){
 	if ( (b.type!=_SYMB) && (b.type!=_IDNT) )
 	  return (*a._FRACptr)/b;
@@ -7935,8 +7947,8 @@ namespace giac {
 	return is_zero(a-evalf(b,1,contextptr));
       if ( (b.type==_DOUBLE_ ) && (a.type<=_REAL || a.type==_FRAC ))
 	return is_zero(evalf(a,1,contextptr)-b);
-      //if (a.type==_USER)return *a._USERptr==b;
-      //if (b.type==_USER)return *b._USERptr==a;
+      if (a.type==_USER)return *a._USERptr==b;
+      if (b.type==_USER)return *b._USERptr==a;
       if (a.type==_INT_ && a.subtype==_INT_TYPE && b.type==_FUNC){
 	if (a==_STRNG && b==at_string) return true;
 	if (a==_VECT && b==at_vector) return true;
@@ -8301,8 +8313,9 @@ namespace giac {
     case _SYMB:
       if (a._SYMBptr->sommet==at_unit)
 	return is_zero(a._SYMBptr->feuille[0]);
+      return false;
 #endif      
-      //case _USER:return a._USERptr->is_zero();
+    case _USER:return a._USERptr->is_zero();
     default: 
       return false;
     }
@@ -8324,7 +8337,7 @@ namespace giac {
       return is_exactly_zero(a._FRACptr->num);
     case _MOD:
       return is_exactly_zero(*a._MODptr);
-      //case _USER:return a._USERptr->is_zero();
+    case _USER:return a._USERptr->is_zero();
     default: 
       return false;
     }
@@ -8348,7 +8361,7 @@ namespace giac {
       return a._FRACptr->num == a._FRACptr->den;
     case _MOD:
       return is_one(*a._MODptr);
-      //case _USER:return a._USERptr->is_one();
+    case _USER:return a._USERptr->is_one();
     default: 
       return false;
     }
@@ -8377,7 +8390,7 @@ namespace giac {
 	return is_minus_one(*a._MODptr);
     case _SYMB:
       return a._SYMBptr->sommet==at_neg && is_one(a._SYMBptr->feuille);
-      //case _USER:return a._USERptr->is_minus_one();
+    case _USER:return a._USERptr->is_minus_one();
     default: 
       return false;
     }
@@ -12267,6 +12280,8 @@ namespace giac {
   }
 
   static string print_FRAC(const gen & f,GIAC_CONTEXT){
+    if (f.subtype<=-15)
+      return hp_format_fraction(f._FRACptr->num,f._FRACptr->den,-(int)f.subtype);
     if (f._FRACptr->num.type==_INT_ && f._FRACptr->den.type==_INT_){
       string s(f._FRACptr->num.print(contextptr));
       s += "/";
@@ -12359,6 +12374,16 @@ namespace giac {
 	return (_CPLXptr->print(contextptr) + string("+"))+printi(contextptr);
       if (is_minus_one(*(_CPLXptr+1)))
 	return (_CPLXptr->print(contextptr) + string("-"))+printi(contextptr);
+      // High-precision complex values store two non-reduced _FRACs with a
+      // negative subtype.  Unary minus on _FRAC loses that marker, so print
+      // both parts directly instead of going through -(im).
+      if (_CPLXptr->type==_FRAC && (_CPLXptr+1)->type==_FRAC &&
+          (_CPLXptr->subtype<=-15 || (_CPLXptr+1)->subtype<=-15)){
+        string rs=print_FRAC(*_CPLXptr,contextptr), is=print_FRAC(*(_CPLXptr+1),contextptr);
+        if (!is.empty() && is[0]=='-')
+          return rs+is+string("*")+printi(contextptr);
+        return rs+string("+")+is+string("*")+printi(contextptr);
+      }
       if (is_positive(-(*(_CPLXptr+1)),contextptr))
 	return (_CPLXptr->print(contextptr) + string("-") + (-(*(_CPLXptr+1))).print(contextptr) + "*")+printi(contextptr);
       return (_CPLXptr->print(contextptr) + string("+") + (_CPLXptr+1)->print(contextptr) + "*")+printi(contextptr);
@@ -12410,7 +12435,7 @@ namespace giac {
       s += "%%}";
       return s;
     }
-      //case _USER:return _USERptr->print(contextptr);
+    case _USER:return _USERptr->print(contextptr);
     case _MOD:
 #ifdef GIAC_HAS_STO_38
       if ( (_MODptr->type==_SYMB && _MODptr->_SYMBptr->sommet!=at_pow) || (_MODptr->type==_VECT && _MODptr->subtype==_SEQ__VECT) )
@@ -12762,4 +12787,3 @@ namespace giac {
 #ifndef NO_NAMESPACE_GIAC
 } // namespace giac
 #endif // ndef NO_NAMESPACE_GIAC
-

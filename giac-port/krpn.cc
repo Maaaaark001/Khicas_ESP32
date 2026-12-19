@@ -431,6 +431,9 @@ namespace giac {
   static const char _SVL_s[]="SVL";
   static define_unary_function_eval (__SVL,&_SVL,_SVL_s); 
   define_unary_function_ptr5( at_SVL ,alias_at_SVL,&__SVL,0,T_UNARY_OP_38);
+  static const char _svl_s[]="svl";
+  static define_unary_function_eval (__svl,&_SVL,_svl_s);
+  define_unary_function_ptr5( at_svl ,alias_at_svl,&__svl,0,T_UNARY_OP);
 
   gen _COND(const gen & args0,GIAC_CONTEXT){
     if ( args0.type==_STRNG && args0.subtype==-1) return  args0;
@@ -526,7 +529,253 @@ namespace giac {
   define_unary_function_ptr5( at_ggb_ang ,alias_at_ggb_ang,&__ggb_ang,0,true);
   
 
+
+  gen _LSQ(const gen & args,GIAC_CONTEXT){
+    if ( args.type==_STRNG && args.subtype==-1) return  args;
+    if (args.type!=_VECT || args._VECTptr->size()<2)
+      return gentypeerr(contextptr);
+    vecteur v = *args._VECTptr;
+    gen v0=v[0]; // evalf(v[0],1,contextptr)
+    gen v1=v[1];
+    int vs=int(v.size());
+    if (vs==3){
+      v.push_back(vecteur(0));
+      ++vs;
+    }
+    if (vs==4){
+      gen v2=v[2],v3=v[3];
+      if (v0.type==_VECT && v1.type==_VECT && !v0._VECTptr->empty() && v0._VECTptr->size()==v1._VECTptr->size() && v2.type==_VECT && v3.type==_VECT){
+	// v0=list of values of x or of [x,y,...], v1= observed value at x, 
+	// v2=v[vs-2]=list of expressions f_i(x) or f_i(x,y) or [f_i(vars)],[vars]  
+	// v3=v.back()=list of constraints = list of 
+	// [X_k,n_k (number of derivatives), Y_k=value of n_k-th diff at X_k]
+	// or [[X_k,Y_k,...],[n_k],value]
+	// minimize sum_j=1..N (y_j-sum_i=1..M(a_i*f_i(x_j),i))^2
+	// under sum_i=1..M a_i*diff(f_i,n_k)(X_k) = 0 for k=1..K
+	vecteur expr(*v2._VECTptr),constraints(*v3._VECTptr);
+	if (!constraints.empty() && constraints.front().type!=_VECT)
+	  constraints=vecteur(1,constraints);
+	if (!constraints.empty() && (!ckmatrix(constraints) || constraints.front()._VECTptr->size()!=3))
+	  return gensizeerr(contextptr);
+	vecteur & x=*v0._VECTptr;
+	vecteur & y=*v1._VECTptr;
+	unsigned M=unsigned(expr.size()), K=unsigned(constraints.size()),N=unsigned(v0._VECTptr->size());
+	vecteur vars(1,x__IDNT_e);
+	int dim=2;
+	if (x.front().type==_VECT){
+	  if (!ckmatrix(x))
+	    return gensizeerr(contextptr);
+	  dim=int(x.front()._VECTptr->size())+1;
+	  if (dim<2)
+	    return gendimerr(contextptr);
+	}
+	if (dim==3)
+	  vars.push_back(y__IDNT_e);
+	if (expr.front().type==_VECT){
+	  if (M!=2 || expr.back().type!=_VECT)
+	    return gensizeerr(contextptr);
+	  vars=*expr.back()._VECTptr;
+	  if (int(vars.size())!=dim-1)
+	    return gendimerr(contextptr);
+	  expr=*expr.front()._VECTptr;
+	  M=unsigned(expr.size());
+	}
+	else {
+	  if (dim>3)
+	    return gendimerr(contextptr);
+	}
+	// F_{i,j}=f_i(x_j)
+	matrice F; // M rows, N cols
+	for (unsigned i=0;i<M;++i){
+	  gen fi=expr[i];
+	  vecteur ligne;
+	  for (unsigned j=0;j<N;++j){
+	    ligne.push_back(subst(fi,vars,gen2vecteur(x[j]),false,contextptr));
+	  }
+	  F.push_back(ligne);
+	}
+	// dF_{i,k}=diff(f_i,n_k)(X_k)
+	matrice dF; // M rows, K cols
+	for (unsigned i=0;i<M;++i){
+	  gen fi=expr[i];
+	  vecteur ligne;
+	  for (unsigned k=0;k<K;++k){
+	    gen nk=constraints[k][1];
+	    gen tmp=derive(fi,vars,gen2vecteur(nk),contextptr);
+	    ligne.push_back(subst(tmp,vars,gen2vecteur(constraints[k][0]),false,contextptr));
+	  }
+	  dF.push_back(ligne);
+	}
+	matrice mat; // M+K rows, M+K+1 cols
+	// first M equations of linear system: for l=1..M
+	// sum_i=1..M a_i*sum_j=1..N f_l(x_j)*f_i(x_j) + sum_k=1..K lagrange_k*diff(f_l,n_k)(X_k) = sum_j=1..N f_l(x_j)*y_j
+	for (unsigned l=0;l<M;++l){
+	  vecteur ligne;
+	  for (unsigned i=0;i<M;++i){
+	    gen tmp=0;
+	    for (unsigned j=0;j<N;++j)
+	      tmp += F[l][j]*F[i][j];
+	    ligne.push_back(tmp);
+	  }
+	  for (unsigned k=0;k<K;++k){
+	    ligne.push_back(dF[l][k]);
+	  }
+	  gen tmp=0;
+	  for (unsigned j=0;j<N;++j){
+	    tmp += F[l][j]*y[j];
+	  }
+	  ligne.push_back(tmp);
+	  mat.push_back(ligne);
+	}
+	// last K equations
+	// sum_i=1..M a_i*diff(f_i,n_k)(X_k)=Y_k
+	// giving a (M+K,M+K) matrix -> linsolve, first M coordinates 
+	// -> sum_i=1..M a_i f_i(x)
+	for (unsigned k=0;k<K;++k){
+	  vecteur ligne(M+K+1);
+	  ligne[M+K]=constraints[k][2];
+	  for (unsigned i=0;i<M;++i){
+	    ligne[i]=dF[i][k];
+	  }
+	  mat.push_back(ligne);
+	}
+	// now solve linear system
+	vecteur res=mker(mat,contextptr);
+	if (res.size()!=1 || res.front().type!=_VECT || res.front()._VECTptr->size()!=M+K+1)
+	  return gensizeerr("Singular linear system");
+	vecteur Res=*res.front()._VECTptr;
+	res=vecteur(Res.begin(),Res.begin()+M);
+	return gen(res);
+      }
+      else
+	return gensizeerr(contextptr);
+    }
+    if (!ckmatrix(v0) || v1.type!=_VECT)
+      return gentypeerr(contextptr);
+    int neq=int(v0._VECTptr->size()); // neq equations
+    v0=_trn(v0,contextptr);
+    matrice A=*v0._VECTptr,B;
+    if (ckmatrix(v1))
+      B=gen2vecteur(_trn(v1,contextptr));
+    else
+      B=vecteur(1,v1);
+    if (int(B[0]._VECTptr->size())!=neq)
+      return gendimerr(contextptr);
+    int as=int(A.size()),bs=int(B.size()); 
+    // bs system to solve, each with neq equations and as variables
+    if (as>neq){ // under-determined system, find the smallest solution
+      if (has_num_coeff(A)){
+	// QR factorization of A=trn(system matrix) 
+	// R_1=neq first rows of R
+	// Q_1=neq first cols of Q
+	// solve R_1^* c = B[i] then output Q_1*c
+	gen qrdec=qr(A,contextptr);
+	if (qrdec.type==_VECT && qrdec._VECTptr->size()==2){
+	  gen q=qrdec._VECTptr->front(),r=qrdec._VECTptr->back();
+	  if (ckmatrix(q) && ckmatrix(r)){ 
+	    if (!is_zero(r[neq-1])){
+	      vecteur R(r._VECTptr->begin(),r._VECTptr->begin()+neq);
+	      r=mtran(R);
+	      R=*r._VECTptr;
+	      vecteur qt=mtran(*q._VECTptr);
+	      matrice res;
+	      qt=vecteur(qt.begin(),qt.begin()+neq);
+	      qt=mtran(qt);
+	      for (int i=0;i<bs;++i){
+		gen Bi=B[i];
+		vecteur v,w;
+		linsolve_l(R,*Bi._VECTptr,v);
+		multmatvecteur(qt,v,w);
+		res.push_back(w);
+	      }
+	      return mtran(res);
+	    }
+	  }
+	}
+      }
+      // not optimal since we solve the system for each Bi
+      A.push_back(0);
+      matrice res;
+      for (int i=0;i<bs;++i){
+	gen Bi=B[i];
+	A[as]=Bi;
+	matrice At=gen2vecteur(_trn(A,contextptr));
+	vecteur B=mker(At,contextptr);
+	if (is_undef(B) || B.empty())
+	  return undef;
+	// The last element of B must have a non-zero last component
+	vecteur Bend=*B.back()._VECTptr;
+	gen last=-Bend.back();
+	if (is_zero(last))
+	  return vecteur(0);
+	vecteur R=divvecteur(Bend,last);
+	R.pop_back();
+	B.pop_back();
+	int Bs=int(B.size());
+	for (int j=0;j<Bs;j++)
+	  B[j]._VECTptr->pop_back();
+	// The solution is R+Vect(B[0],..,B[Bs-1])
+	// the smallest solution is the orthogonal projection of 0 on R+Vect(B)
+	// i.e. R + projection of -R on Vect(B)
+	matrice r,Bg=gramschmidt(B,r,false,contextptr);
+	gen Rtmp(R);
+	for (int j=0;j<Bs;++j){
+	  Rtmp -= dotvecteur(Bg[j],R)/dotvecteur(Bg[j],Bg[j])*Bg[j];
+	}
+	res.push_back(Rtmp);
+      }
+      res=gen2vecteur(_trn(res,contextptr));
+      return res;
+    }
+    matrice res;
+    if (has_num_coeff(v)){
+      // <Ax-b|Ax-b> minimal, i.e. A* Ax=A* b or 
+      // A=QR, if A has m rows and n cols and m>=n, then Q is m*m and R is m*n
+      // first n cols of Q are Q1, first n rows of R are R1
+      // solve R1*x=Q1^t*b
+      gen qrdec=qr(v[0],contextptr);
+      if (qrdec.type==_VECT && qrdec._VECTptr->size()==2){
+	gen q=qrdec._VECTptr->front(),r=qrdec._VECTptr->back();
+	if (ckmatrix(q) && ckmatrix(r)){ 
+	  if (!is_zero(r[int(A.size())-1])){
+	    gen qt=_trn(q,contextptr);
+	    qt=vecteur(qt._VECTptr->begin(),qt._VECTptr->begin()+as);
+	    vecteur R(r._VECTptr->begin(),r._VECTptr->begin()+A.size());
+	    for (int i=0;i<bs;++i){
+	      gen Bi=B[i];
+	      vecteur v;
+	      linsolve_u(R,multmatvecteur(*qt._VECTptr,*Bi._VECTptr),v);
+	      res.push_back(v);
+	    }
+	    return mtran(res);
+	  }
+	  // A* Ax=A* b => R* Rx=R* Qb
+	  gen rstar=_trn(r,contextptr);
+	  gen rr=rstar*r;
+	  gen rq=rstar*q*B;
+	  return _linsolve(makesequence(rr,rq),contextptr);
+	}
+      }
+    }
+    // orthogonal projection of each vector of B on image of A
+    if (A.size()>20)
+      *logptr(contextptr) << "LSQ: exact data, running Gramschmidt instead of qr, this is much slower for large matrices" << '\n';
+    matrice r,Ag=gramschmidt(A,r,false,contextptr);
+    for (int i=0;i<bs;++i){
+      gen Bi=B[i];
+      vecteur tmp(as);
+      for (int j=0;j<as;++j){
+	tmp[j] = scalar_product(Ag[j],Bi,contextptr)/scalar_product(Ag[j],Ag[j],contextptr);
+      }
+      res.push_back(tmp);
+    }
+    res=gen2vecteur(_trn(res,contextptr));
+    return mmult(*inv(r,contextptr)._VECTptr,res);
+  }
+  static const char _LSQ_s[]="LSQ";
+  static define_unary_function_eval (__LSQ,&_LSQ,_LSQ_s);
+  define_unary_function_ptr5( at_LSQ ,alias_at_LSQ,&__LSQ,0,T_UNARY_OP_38);
+
 #ifndef NO_NAMESPACE_GIAC
 } // namespace giac
 #endif // ndef NO_NAMESPACE_GIAC
-

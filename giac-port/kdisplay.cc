@@ -17,6 +17,9 @@
  */
 
 #include "kdisplay.h"
+#include "kplot3d.h"
+#include <algorithm>
+#include <vector>
 #include "menuGUI.h"
 #include "console.h"
 #include "textGUI.h"
@@ -1387,9 +1390,25 @@ giac::gen sheet(GIAC_CONTEXT){
 
 // thumb: when leaving, the graph on the screen kept as a thumbnail for the history in *thumb
 // (mi_thumb_capture, malloc'ed; 0 if no memory)
+static bool plot3d_payload(const giac::gen & ge,giac::gen & payload){
+  if (!ge.is_symb_of_sommet(giac::at_pnt)) return false;
+  const giac::gen & f=ge._SYMBptr->feuille;
+  if (f.type!=giac::_VECT || !f._VECTptr || f._VECTptr->empty()) return false;
+  const giac::gen & p=(*f._VECTptr)[0];
+  if (p.type!=giac::_VECT || !p._VECTptr || p._VECTptr->empty()) return false;
+  const giac::gen & m=(*p._VECTptr)[0];
+  if (m.type!=giac::_STRNG || m.subtype!=0 || m.print(0).find("__plot3d__")==std::string::npos) return false;
+  payload=p; return true;
+}
+
 void displaygraph(const giac::gen & ge,char ** thumb){
   // graph display
   //if (aborttimer > 0) { Timer_Stop(aborttimer); Timer_Deinstall(aborttimer);}
+  giac::gen p3payload;
+  if (plot3d_payload(ge,p3payload)){
+    displaygraph3d(p3payload,thumb);
+    return;
+  }
   xcas::Graph2d gr(ge);
   gr.show_axes=true;
   // initial setting for x and y
@@ -5488,6 +5507,184 @@ void displaygraph(const giac::gen & ge,char ** thumb){
   void Graph2d::down(double d){ 
     window_ymin -= d;
     window_ymax -= d;
+  }
+
+  namespace {
+    struct Plot3DQuad { int a,b,c,d; float depth; float t; float light; };
+    static inline float p3_clampf(float v,float lo,float hi){ return v<lo?lo:(v>hi?hi:v); }
+    static inline int p3_clampi(int v,int lo,int hi){ return v<lo?lo:(v>hi?hi:v); }
+    static int p3_color(float t,float light){
+      t=p3_clampf(t,0.0f,1.0f); light=p3_clampf(light,0.0f,1.0f);
+      float r,g,b;
+      if (t<0.5f){
+        float u=t*2.0f; r=18.0f+(0.0f-18.0f)*u; g=65.0f+(185.0f-65.0f)*u; b=180.0f+(235.0f-180.0f)*u;
+      } else {
+        float u=(t-0.5f)*2.0f; r=0.0f+(255.0f-0.0f)*u; g=185.0f+(190.0f-185.0f)*u; b=235.0f+(45.0f-235.0f)*u;
+      }
+      float f=0.52f+0.48f*light;
+      int R=p3_clampi(int(r*f),0,255), G=p3_clampi(int(g*f),0,255), B=p3_clampi(int(b*f),0,255);
+      return ((R*31/255)<<11)|((G*63/255)<<5)|(B*31/255);
+    }
+    static void p3_pixel(int x,int y,int c){
+      if (x>=0 && x<LCD_WIDTH_PX && y>=STATUS_AREA_PX && y<STATUS_AREA_PX+KHICAS_PLOT_HEIGHT)
+        os_set_pixel(x,y,c);
+    }
+    static void p3_line(int x0,int y0,int x1,int y1,int c){
+      int dx=x1-x0, dy=y1-y0;
+      if (dx<0) dx=-dx; if (dy<0) dy=-dy;
+      int sx=x0<x1?1:-1, sy=y0<y1?1:-1, err=dx-dy;
+      for (int guard=0; guard<4096; ++guard){
+        p3_pixel(x0,y0,c);
+        if (x0==x1 && y0==y1) break;
+        int e2=2*err;
+        if (e2>-dy){ err-=dy; x0+=sx; }
+        if (e2<dx){ err+=dx; y0+=sy; }
+      }
+    }
+    static void p3_tri(float x0,float y0,float x1,float y1,float x2,float y2,int c){
+      float ys[3]={y0,y1,y2};
+      int ymin=int(std::floor(std::min(ys[0],std::min(ys[1],ys[2]))));
+      int ymax=int(std::ceil(std::max(ys[0],std::max(ys[1],ys[2]))));
+      if (ymin<STATUS_AREA_PX) ymin=STATUS_AREA_PX;
+      if (ymax>STATUS_AREA_PX+KHICAS_PLOT_HEIGHT-1) ymax=STATUS_AREA_PX+KHICAS_PLOT_HEIGHT-1;
+      if (ymin>ymax) return;
+      for (int y=ymin;y<=ymax;++y){
+        float xs[3]; int n=0; float yf=y+0.5f;
+        float ax[3]={x0,x1,x2}, ay[3]={y0,y1,y2};
+        for (int e=0;e<3;++e){
+          float ya=ay[e], yb=ay[(e+1)%3], xa=ax[e], xb=ax[(e+1)%3];
+          if ((ya<=yf && yb>yf) || (yb<=yf && ya>yf)){
+            xs[n++]=xa+(yf-ya)*(xb-xa)/(yb-ya);
+          }
+        }
+        if (n<2) continue;
+        if (xs[0]>xs[1]){ float tmp=xs[0]; xs[0]=xs[1]; xs[1]=tmp; }
+        int xl=int(std::ceil(xs[0]-0.5f)), xr=int(std::floor(xs[1]-0.5f));
+        if (xl<0) xl=0; if (xr>=LCD_WIDTH_PX) xr=LCD_WIDTH_PX-1;
+        for (int x=xl;x<=xr;++x) p3_pixel(x,y,c);
+      }
+    }
+  }
+
+  void displaygraph3d(const giac::gen & payload,char ** thumb){
+    giac::Plot3DScene s;
+    if (!giac::plot3d_scene_from_marker(payload,s)) return;
+    const int nx=s.nx, ny=s.ny;
+    const size_t N=(size_t)nx*(size_t)ny;
+    std::vector<float> px(N), py(N), pz(N), vx(N), vy(N), vz(N);
+    std::vector<Plot3DQuad> quads;
+    quads.reserve((size_t)(nx-1)*(size_t)(ny-1));
+    float yaw=-0.62f, pitch=0.52f, zoom=1.0f;
+    bool show_axes=true, show_edges=true;
+    // Cache the themed softkey labels once; ce_ui's overlay redraws the bar after every flush.
+    os_draw_string_small(0,C58,COLOR_BLACK,COLOR_SELECTED,"Wire|Zoom +|Zoom -|Axes|Reset",false);
+    int save_clip=clip_ymin;
+    clip_ymin=STATUS_AREA_PX;
+    for (;;){
+      drawRectangle(0,STATUS_AREA_PX,LCD_WIDTH_PX,KHICAS_PLOT_HEIGHT,COLOR_WHITE);
+      float cyaw=std::cos(yaw), syaw=std::sin(yaw), cp=std::cos(pitch), sp=std::sin(pitch);
+      float cx=LCD_WIDTH_PX*0.5f, cy=STATUS_AREA_PX+KHICAS_PLOT_HEIGHT*0.5f+2.0f;
+      float scale=KHICAS_PLOT_HEIGHT*0.43f*zoom;
+      float sxr=s.xmax-s.xmin, syr=s.ymax-s.ymin, szr=s.zmax-s.zmin;
+      if (!(sxr>0)) sxr=1; if (!(syr>0)) syr=1; if (!(szr>0)) szr=1;
+      for (int j=0;j<ny;++j){
+        double y=s.ymin+(s.ymax-s.ymin)*double(j)/double(ny-1);
+        for (int i=0;i<nx;++i){
+          size_t id=(size_t)j*nx+i;
+          double z=s.z[id];
+          if (!std::isfinite(z)){ px[id]=NAN; py[id]=NAN; pz[id]=NAN; vx[id]=vy[id]=vz[id]=0; continue; }
+          double x=s.xmin+(s.xmax-s.xmin)*double(i)/double(nx-1);
+          float X=float(2.0*(x-s.xmin)/sxr-1.0);
+          float Y=float(2.0*(y-s.ymin)/syr-1.0);
+          float Z=p3_clampf(float(2.0*(z-s.zmin)/szr-1.0),-1.05f,1.05f);
+          vx[id]=X; vy[id]=Y; vz[id]=Z;
+          float x1=cyaw*X-syaw*Y, y1=syaw*X+cyaw*Y;
+          float y2=cp*y1-sp*Z, z2=sp*y1+cp*Z;
+          px[id]=cx+scale*x1; py[id]=cy-scale*y2; pz[id]=z2;
+        }
+      }
+      quads.clear();
+      for (int j=0;j<ny-1;++j){
+        for (int i=0;i<nx-1;++i){
+          int a=j*nx+i, b=j*nx+i+1, c=(j+1)*nx+i+1, d=(j+1)*nx+i;
+          if (!std::isfinite(pz[a]) || !std::isfinite(pz[b]) || !std::isfinite(pz[c]) || !std::isfinite(pz[d])) continue;
+          float dX=vx[b]-vx[a], dY=vy[d]-vy[a];
+          float dzdx=vz[b]-vz[a], dzdy=vz[d]-vz[a];
+          float nwx=-dzdx*dY, nwy=-dX*dzdy, nwz=dX*dY;
+          float nl=std::sqrt(nwx*nwx+nwy*nwy+nwz*nwz); if (nl<1.0e-12f){ nwx=0; nwy=0; nwz=1; } else { nwx/=nl; nwy/=nl; nwz/=nl; }
+          float nx1=cyaw*nwx-syaw*nwy, ny1=syaw*nwx+cyaw*nwy;
+          float ny2=cp*ny1-sp*nwz, nz2=sp*ny1+cp*nwz;
+          float ndl=nx1*(-0.35f)+ny2*0.45f+nz2*0.82f; if (ndl<0) ndl=0; if (ndl>1) ndl=1;
+          Plot3DQuad q; q.a=a; q.b=b; q.c=c; q.d=d;
+          q.depth=(pz[a]+pz[b]+pz[c]+pz[d])*0.25f;
+          q.t=0.5f*((vz[a]+vz[b]+vz[c]+vz[d])*0.25f+1.0f);
+          q.light=0.22f+0.78f*ndl;
+          quads.push_back(q);
+        }
+      }
+      std::sort(quads.begin(),quads.end(),[](const Plot3DQuad & a,const Plot3DQuad & b){ return a.depth<b.depth; });
+      auto proj=[&](float X,float Y,float Z,float & ox,float & oy){
+        float x1=cyaw*X-syaw*Y, y1=syaw*X+cyaw*Y;
+        float y2=cp*y1-sp*Z;
+        ox=cx+scale*x1; oy=cy-scale*y2;
+      };
+      if (show_axes){
+        // Subtle bounding cube for depth cues.
+        const float E=1.0f; float c[8][2];
+        for (int k=0;k<8;++k){ float X=(k&1)?E:-E, Y=(k&2)?E:-E, Z=(k&4)?E:-E; proj(X,Y,Z,c[k][0],c[k][1]); }
+        const int edges[12][2]={{0,1},{2,3},{4,5},{6,7},{0,2},{1,3},{4,6},{5,7},{0,4},{1,5},{2,6},{3,7}};
+        int cube_col=0x8c71;
+        for (int e=0;e<12;++e) p3_line(int(c[edges[e][0]][0]),int(c[edges[e][0]][1]),int(c[edges[e][1]][0]),int(c[edges[e][1]][1]),cube_col);
+        float o[2],a[2],b[2],d[2];
+        proj(-E,-E,-E,o[0],o[1]); proj(E,-E,-E,a[0],a[1]); p3_line(int(o[0]),int(o[1]),int(a[0]),int(a[1]),0xF800);
+        proj(-E,E,-E,b[0],b[1]); p3_line(int(o[0]),int(o[1]),int(b[0]),int(b[1]),0x07E0);
+        proj(-E,-E,E,d[0],d[1]); p3_line(int(o[0]),int(o[1]),int(d[0]),int(d[1]),0x001F);
+      }
+      for (size_t qi=0;qi<quads.size();++qi){
+        const Plot3DQuad & q=quads[qi];
+        int col=p3_color(q.t,q.light);
+        p3_tri(px[q.a],py[q.a],px[q.b],py[q.b],px[q.c],py[q.c],col);
+        p3_tri(px[q.a],py[q.a],px[q.c],py[q.c],px[q.d],py[q.d],col);
+        if (show_edges){
+          int ec=p3_color(q.t,q.light*0.45f);
+          p3_line(int(px[q.a]),int(py[q.a]),int(px[q.b]),int(py[q.b]),ec);
+          p3_line(int(px[q.b]),int(py[q.b]),int(px[q.c]),int(py[q.c]),ec);
+          p3_line(int(px[q.c]),int(py[q.c]),int(px[q.d]),int(py[q.d]),ec);
+          p3_line(int(px[q.d]),int(py[q.d]),int(px[q.a]),int(py[q.a]),ec);
+        }
+      }
+      if (show_axes){
+        const float E=1.0f; float p[2];
+        proj(E,-E,-E,p[0],p[1]);
+        int ly=p3_clampi(int(p[1]),24,206)-STATUS_AREA_PX; int lx=p3_clampi(int(p[0])+3,2,LCD_WIDTH_PX-10);
+        os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,"x",false);
+        proj(-E,E,-E,p[0],p[1]); ly=p3_clampi(int(p[1]),24,206)-STATUS_AREA_PX; lx=p3_clampi(int(p[0])+3,2,LCD_WIDTH_PX-10);
+        os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,"y",false);
+        proj(-E,-E,E,p[0],p[1]); ly=p3_clampi(int(p[1]),24,206)-STATUS_AREA_PX; lx=p3_clampi(int(p[0])+3,2,LCD_WIDTH_PX-10);
+        os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,"z",false);
+      }
+      char hud[64];
+      std::snprintf(hud,sizeof(hud),"3D yaw %+d pitch %+d zoom %d%%",int(yaw*57.2958f),int(pitch*57.2958f),int(zoom*100.0f));
+      os_draw_string_small(3,2,COLOR_BLACK,COLOR_WHITE,hud,false);
+      os_draw_string_small(3,11,COLOR_BLACK,COLOR_WHITE,show_edges?"surface+wire":"surface",false);
+      giac::ctrl_c=giac::kbd_interrupted=giac::interrupted=false;
+      sync_screen();
+      int key;
+      ck_getkey(&key);
+      while (key==KEY_CTRL_SHIFT || key==KEY_CTRL_ALPHA){ statusflags(); ck_getkey(&key); }
+      if (key==KEY_CTRL_QUIT || key==KEY_CTRL_EXIT || key==KEY_CTRL_AC || key==KEY_CTRL_MENU) break;
+      if (key==KEY_CTRL_LEFT) yaw-=0.14f;
+      else if (key==KEY_CTRL_RIGHT) yaw+=0.14f;
+      else if (key==KEY_CTRL_UP) pitch=p3_clampf(pitch+0.10f,-1.35f,1.35f);
+      else if (key==KEY_CTRL_DOWN) pitch=p3_clampf(pitch-0.10f,-1.35f,1.35f);
+      else if (key==KEY_CTRL_F1) show_edges=!show_edges;
+      else if (key==KEY_CTRL_F2 || key==KEY_CHAR_PLUS || key==KEY_CTRL_PAGEUP) zoom=p3_clampf(zoom*1.15f,0.35f,3.0f);
+      else if (key==KEY_CTRL_F3 || key==KEY_CHAR_MINUS || key==KEY_CTRL_PAGEDOWN) zoom=p3_clampf(zoom/1.15f,0.35f,3.0f);
+      else if (key==KEY_CTRL_F4 || key==KEY_CTRL_VARS || key==KEY_CTRL_OPTN) show_axes=!show_axes;
+      else if (key==KEY_CTRL_F5 || key==KEY_CHAR_MULT){ yaw=-0.62f; pitch=0.52f; zoom=1.0f; show_axes=true; show_edges=true; }
+    }
+    clip_ymin=save_clip;
+    if (thumb) *thumb=mi_thumb_capture();
   }
 
 #endif // WITH_PLOT

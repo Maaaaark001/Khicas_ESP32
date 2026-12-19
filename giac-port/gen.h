@@ -823,9 +823,9 @@ namespace giac {
    * Xtensa), then subtype, then type. */
   struct alias_gen {
     union {
-      int value;
-      ulonglong value64;
+      ulonglong value64; /* first so {ulonglong(ptr)} keeps all 64 pointer bits on host */
       double dval;
+      int value;
     };
     signed char subtype;
     unsigned char type;  // see dispatch.h
@@ -891,11 +891,16 @@ namespace giac {
 #ifdef ESP32_PORT
 /* alias_gen is a union + subtype + type in DOUBLEVAL builds, so the pointer
  * goes into the first union member and the type bytes stay last. */
-#define define_alias_gen(name,type,subtype,ptr) alias_gen name={{int(ptr)},subtype,type};
-#define define_alias_ref_symbolic(name,sommet,type,subtype,ptr) alias_ref_symbolic name={-1,0,(unary_function_eval *)sommet,0,{{int(ptr)},subtype,type}};
-#define define_alias_ref_fraction(name,numtype,numsubtype,numptr,dentype,densubtype,denptr) alias_ref_fraction name={-1,{{int(numptr)},numsubtype,numtype},{{int(denptr)},densubtype,dentype}};
-#define define_alias_ref_complex(name,retype,resubtype,reptr,imtype,imsubtype,imptr) alias_ref_complex name={-1,0,{{int(reptr)},resubtype,retype},{{int(imptr)},imsubtype,imtype}};
-#define define_tab2_alias_gen(name,retype,resubtype,reptr,imtype,imsubtype,imptr) alias_gen name[]={{{int(reptr)},resubtype,retype},{{int(imptr)},imsubtype,imtype}};
+#define define_alias_gen(name,type,subtype,ptr) alias_gen name={{ulonglong(ptr)},subtype,type};
+#ifdef _WIN32
+/* Host x86_64 has 8-byte pointers, so symbolic::feuille follows sommet without padding. */
+#define define_alias_ref_symbolic(name,sommet,type,subtype,ptr) alias_ref_symbolic name={-1,0,(unary_function_eval *)sommet,{{ulonglong(ptr)},subtype,type}};
+#else
+#define define_alias_ref_symbolic(name,sommet,type,subtype,ptr) alias_ref_symbolic name={-1,0,(unary_function_eval *)sommet,0,{{ulonglong(ptr)},subtype,type}};
+#endif
+#define define_alias_ref_fraction(name,numtype,numsubtype,numptr,dentype,densubtype,denptr) alias_ref_fraction name={-1,{{ulonglong(numptr)},numsubtype,numtype},{{ulonglong(denptr)},densubtype,dentype}};
+#define define_alias_ref_complex(name,retype,resubtype,reptr,imtype,imsubtype,imptr) alias_ref_complex name={-1,0,{{ulonglong(reptr)},resubtype,retype},{{ulonglong(imptr)},imsubtype,imtype}};
+#define define_tab2_alias_gen(name,retype,resubtype,reptr,imtype,imsubtype,imptr) alias_gen name[]={{{ulonglong(reptr)},resubtype,retype},{{ulonglong(imptr)},imsubtype,imtype}};
 #else
 #define define_alias_gen(name,type,subtype,ptr) alias_gen name={type,subtype,0,ulonglong(ptr)};
 #define define_alias_ref_symbolic(name,sommet,type,subtype,ptr) alias_ref_symbolic name={-1,(unary_function_eval *)sommet,type,subtype,0,ulonglong(ptr)};
@@ -1122,7 +1127,10 @@ namespace giac {
   bool in_fracmod(const gen &m,const gen & a,mpz_t & d,mpz_t & d1,mpz_t & absd1,mpz_t &u,mpz_t & u1,mpz_t & ur,mpz_t & q,mpz_t & r,mpz_t &sqrtm,mpz_t & tmp,gen & num,gen & den);
   gen powmod(const gen &base,const gen & expo,const gen & modulo);
   gen isqrt(const gen & A);
-  gen re(const gen & a,GIAC_CONTEXT);
+ gen re(const gen & a,GIAC_CONTEXT);
+  // Build a complex from arbitrary gen parts without rationalising them into
+  // a symbolic expression (used for high-precision decimal real/imag parts).
+  gen make_complex_gen(const gen & re,const gen & im);
   gen symbolic_re(const gen & a);
   gen no_context_re(const gen & a);
   gen im(const gen & a,GIAC_CONTEXT);
@@ -1199,6 +1207,9 @@ namespace giac {
 
   class gen_user{
   public:
+    // Without RTTI (the ESP32 build), user types identify themselves through
+    // this small tag instead of dynamic_cast.
+    virtual int user_kind() const { return 0; }
     virtual gen_user * memory_alloc() const { gen_user * ptr = new gen_user(*this); return ptr; }
     virtual ~gen_user() {}; 
     // redefine operations if it makes sense. 
@@ -1531,7 +1542,11 @@ namespace giac {
     ref_count_t ref_count;
     int _pad0;
     unary_function_eval * sommet;
+#ifndef _WIN32
+    /* Xtensa 32-bit unary_function_ptr needs padding before the 8-byte-aligned
+     * gen; on 64-bit Windows the pointer itself already fills that slot. */
     int _pad1;
+#endif
     alias_gen value;
   };
 #else

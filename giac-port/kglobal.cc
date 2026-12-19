@@ -4,6 +4,12 @@
 #include <ti/getcsc.h>
 #include "k_csdk.h"
 int Console_Disp(int redraw_mode); // bit0=0 means minimal redraw (current line only)
+#if defined(ESP_PLATFORM)
+#include "esp_random.h"
+#endif
+#if !defined(ESP_PLATFORM) && !defined(TICE) && !defined(FXCG)
+#include <time.h>
+#endif
 
 /*  
  *  Copyright (C) 2000,14 B. Parisse, Institut Fourier, 38402 St Martin d'Heres
@@ -1214,13 +1220,17 @@ extern "C" void Sleep(unsigned int miliSecond);
       _eval_level=b;
   }
 
-#if defined FXCG || defined TICE// defined(GIAC_HAS_STO_38) || defined(ConnectivityKit)
+// ESP32/host use TinyMT32 for every random source.  The TI-CE/TICE macro is
+// still needed by the shell, but must not select the old libc/LCG branches.
+#if (defined(FXCG) || defined(TICE)) && !defined(ESP32_PORT)
   static unsigned int _rand_seed=123457;
 #else
   static tinymt32_t _rand_seed;
 #endif
+  static unsigned int s_rand_last_seed=1234567;
+  static bool s_rand_entropy_seeded=false;
 
-#if defined FXCG || defined TICE // defined(GIAC_HAS_STO_38) || defined(ConnectivityKit)
+#if (defined(FXCG) || defined(TICE)) && !defined(ESP32_PORT)
   unsigned int & rand_seed(GIAC_CONTEXT){
     if (contextptr && contextptr->globalptr )
       return contextptr->globalptr->_rand_seed;
@@ -1237,47 +1247,104 @@ extern "C" void Sleep(unsigned int miliSecond);
 #endif
 
   void rand_seed(unsigned int b,GIAC_CONTEXT){
-    if (contextptr && contextptr->globalptr )
+    s_rand_entropy_seeded=true;
+    if (contextptr && contextptr->globalptr ){
       contextptr->globalptr->_rand_seed=b;
-    else
-      _rand_seed=b;
+      contextptr->globalptr->_rand_last_seed=b;
+    }
+    // Keep the context-less fallback (used by old std_rand call sites) on
+    // the same seed so a single srand(n) makes the whole session repeatable.
+    _rand_seed=b;
+    s_rand_last_seed=b;
+  }
+
+  unsigned int rand_seed_value(GIAC_CONTEXT){
+    if (contextptr && contextptr->globalptr)
+      return contextptr->globalptr->_rand_last_seed;
+    return s_rand_last_seed;
+  }
+
+  unsigned int seed_random_from_entropy(GIAC_CONTEXT){
+    unsigned int seed=0;
+#if defined(ESP_PLATFORM)
+    esp_fill_random(&seed,sizeof(seed));
+#else
+    static unsigned int mix=0x9e3779b9u;
+    mix = mix*1664525u + 1013904223u;
+    seed = (unsigned int)time(0) ^ (unsigned int)clock() ^ mix ^ (unsigned int)(uintptr_t)&seed;
+#endif
+    seed &= 0x7fffffffu;
+    if (!seed) seed=0x6d2b79f5u;
+    rand_seed(seed,contextptr);
+    return seed;
   }
 
   int std_rand(){
-#if 0 // def NSPIRE
-    static unsigned long r = 0;
-    r = (1664525ULL*r+1013904223UL)%(1UL<<31);
-    dbg_printf("rand %f\n",double(r));
-    return r>>8;
-#else
-    unsigned r=std::rand();
-    //dbg_printf("rand %i\n",r);
-    return r;
-#endif
+    return giac_rand(0);
   }
 
-#ifdef TICE
+#if defined(TICE) && !defined(ESP32_PORT)
   int giac_rand(GIAC_CONTEXT){
-    unsigned r=std::rand();
-    //dbg_printf("rand %i\n",r);
-    return r;
+    return int((unsigned int)std::rand() >> 1);
   }
 #else
   int giac_rand(GIAC_CONTEXT){
-#if defined FXCG // defined(GIAC_HAS_STO_38) || defined(ConnectivityKit)
+#if defined FXCG
     unsigned int & r = rand_seed(contextptr);
-    // r = (2147483629*ulonglong(r)+ 2147483587)% 2147483647;
     r = unsigned ((1664525*ulonglong(r)+1013904223)%(ulonglong(1)<<31));
     return r;
 #else
+    if (!s_rand_entropy_seeded)
+      seed_random_from_entropy(contextptr);
     for (;;){
       unsigned r=tinymt32_generate_uint32(rand_seed(contextptr)) >> 1;
       if (!(r>>INT_MAXSHIFT))
 	return r;
     }
-#endif // tinymt32
+#endif
   }
 #endif
+
+  double giac_rand_uniform(GIAC_CONTEXT){
+    return giac_rand(contextptr) * (1.0/2147483648.0);
+  }
+
+  int giac_rand_below(int n,GIAC_CONTEXT){
+    if (n<=1) return 0;
+    const uint32_t range=2147483648u;
+    const uint32_t un=n;
+    const uint32_t limit=range-(range%un);
+    uint32_t r;
+    do { r=(uint32_t)giac_rand(contextptr); } while (r>=limit);
+    return int(r%un);
+  }
+
+  void rand_state_get(unsigned int out[8],GIAC_CONTEXT){
+    out[0]=rand_seed_value(contextptr);
+    for (int i=1;i<8;++i) out[i]=0;
+#if !((defined(FXCG) || defined(TICE)) && !defined(ESP32_PORT))
+    tinymt32_t * rs=rand_seed(contextptr);
+    for (int i=0;i<4;++i) out[1+i]=rs->status[i];
+    out[5]=rs->mat1; out[6]=rs->mat2; out[7]=rs->tmat;
+#endif
+  }
+
+  void rand_state_set(const unsigned int in[8],GIAC_CONTEXT){
+    s_rand_entropy_seeded=true;
+#if (defined(FXCG) || defined(TICE)) && !defined(ESP32_PORT)
+    rand_seed(in[0],contextptr);
+#else
+    tinymt32_t * rs=rand_seed(contextptr);
+    for (int i=0;i<4;++i) rs->status[i]=in[1+i];
+    rs->mat1=in[5]; rs->mat2=in[6]; rs->tmat=in[7];
+    if (contextptr && contextptr->globalptr)
+      contextptr->globalptr->_rand_last_seed=in[0];
+    s_rand_last_seed=in[0];
+    // Mirror to the context-less fallback for std_rand().
+    for (int i=0;i<4;++i) _rand_seed.status[i]=in[1+i];
+    _rand_seed.mat1=in[5]; _rand_seed.mat2=in[6]; _rand_seed.tmat=in[7];
+#endif
+  }
 
   static int _prog_eval_level_val=1;
   int & prog_eval_level_val(GIAC_CONTEXT){
@@ -2156,7 +2223,7 @@ extern "C" void Sleep(unsigned int miliSecond);
 		     _all_trig_sol_(false),
 #ifdef WITH_MYOSTREAM
 		     _ntl_on_(true),
-		     _lexer_close_parenthesis_(true),_rpn_mode_(false),_try_parse_i_(true),_specialtexprint_double_(false),_atan_tan_no_floor_(false),_keep_acosh_asinh_(false),_keep_algext_(false),_python_compat_(false),_angle_mode_(0), _bounded_function_no_(0), _series_flags_(0x3),_step_infolevel_(0), _epsilon_(init_epsilon), _proba_epsilon_(1e-15),  _spread_Row_ (-1), _spread_Col_ (-1),_logptr_(&my_CERR),_prog_eval_level_val(1), _eval_level(DEFAULT_EVAL_LEVEL), _rand_seed(123457),_last_evaled_function_name_(0),_currently_scanned_(""),_last_evaled_argptr_(0),_max_sum_sqrt_(3),
+		     _lexer_close_parenthesis_(true),_rpn_mode_(false),_try_parse_i_(true),_specialtexprint_double_(false),_atan_tan_no_floor_(false),_keep_acosh_asinh_(false),_keep_algext_(false),_python_compat_(false),_angle_mode_(0), _bounded_function_no_(0), _series_flags_(0x3),_step_infolevel_(0), _epsilon_(init_epsilon), _proba_epsilon_(1e-15),  _spread_Row_ (-1), _spread_Col_ (-1),_logptr_(&my_CERR),_prog_eval_level_val(1), _eval_level(DEFAULT_EVAL_LEVEL), _rand_seed(1234567),_rand_last_seed(1234567),_last_evaled_function_name_(0),_currently_scanned_(""),_last_evaled_argptr_(0),_max_sum_sqrt_(3),
 #ifdef GIAC_HAS_STO_38 // Prime sum(x^2,x,0,100000) crash on hardware	
 		     _max_sum_add_(10000),
 #else
@@ -2179,7 +2246,7 @@ extern "C" void Sleep(unsigned int miliSecond);
 #endif
 #endif
 #endif
-		     _prog_eval_level_val(1), _eval_level(DEFAULT_EVAL_LEVEL), _rand_seed(123457),_last_evaled_function_name_(0),_currently_scanned_(""),_last_evaled_argptr_(0),_max_sum_sqrt_(3),
+		     _prog_eval_level_val(1), _eval_level(DEFAULT_EVAL_LEVEL), _rand_seed(1234567),_rand_last_seed(1234567),_last_evaled_function_name_(0),_currently_scanned_(""),_last_evaled_argptr_(0),_max_sum_sqrt_(3),
 #ifdef GIAC_HAS_STO_38 // Prime sum(x^2,x,0,100000) crash on hardware	
 		     _max_sum_add_(10000),
 #else

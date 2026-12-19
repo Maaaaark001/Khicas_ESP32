@@ -111,7 +111,9 @@ namespace giac {
 #if 0 // defined(GIAC_HAS_STO_38) && defined(VISUALC)
   const int rand_max2=2147483647;
 #else
-  const int rand_max2=RAND_MAX;
+  // giac_rand() is always a 31-bit value (TinyMT on ESP32/host), even where
+  // the host libc has a 15-bit RAND_MAX.  Keep the scale in sync on both.
+  const int rand_max2=2147483647;
 #endif
   const double inv_rand_max2_p1=1.0/(rand_max2+1.0);
 
@@ -3412,7 +3414,7 @@ namespace giac {
     for (int i=0;i<n-1;++i){
       // j ← random integer such that i ≤ j < n
       // exchange a[i] and a[j]
-      int j=int(i+(giac_rand(contextptr)/double(rand_max2))*(n-i));
+      int j=i+giac_rand_below(n-i,contextptr);
       std::swap(temp[i],temp[j]);
     }
   }
@@ -3426,7 +3428,7 @@ namespace giac {
       for (int essai=20;essai>=0;--essai){
 	int i;
 	for (i=0;i<k;++i)
-	  ts[i]=t[i]=int(giac_rand(contextptr)/double(rand_max2)*n);
+	  ts[i]=t[i]=giac_rand_below(n,contextptr);
 	sort(ts.begin(),ts.end());
 	for (i=1;i<k;++i){
 	  if (ts[i]==ts[i-1])
@@ -3440,7 +3442,7 @@ namespace giac {
       vector<int> t; t.reserve(k);
       // (algorithm suggested by O. Garet)
       while (n>0){
-	int r=int(giac_rand(contextptr)/double(rand_max2)*n);
+	int r=giac_rand_below(n,contextptr);
 	if (r<n-k) // (n-k)/n=proba that the current n is not in the list
 	  --n;
 	else {
@@ -3460,7 +3462,7 @@ namespace giac {
     for (int j=0;j<k;++j){
       int r=-1;
       for (;;){
-	r=int(giac_rand(contextptr)/double(rand_max2)*n);
+	r=giac_rand_below(n,contextptr);
 	if (tab[r]){ tab[r]=false; break; }
       }
       v[j]=r;
@@ -3494,7 +3496,7 @@ namespace giac {
     vecteur w(v);
     vecteur res;
     for (int i=0;i<n;++i){
-      int tmp=int((double(giac_rand(contextptr))*w.size())/rand_max2);
+      int tmp=giac_rand_below(int(w.size()),contextptr);
       res.push_back(w[tmp]);
       w.erase(w.begin()+tmp);
     }
@@ -3518,9 +3520,9 @@ namespace giac {
       }
 #endif
       if (argsval<0)
-	return -(xcas_mode(contextptr)==3)+int(argsval*(giac_rand(contextptr)/(rand_max2+1.0)));
+	return -(xcas_mode(contextptr)==3)+int(argsval*giac_rand_uniform(contextptr));
       else
-	return (xcas_mode(contextptr)==3 || abs_calc_mode(contextptr)==38)+int(argsval*(giac_rand(contextptr)/(rand_max2+1.0)));
+	return (xcas_mode(contextptr)==3 || abs_calc_mode(contextptr)==38)+int(argsval*giac_rand_uniform(contextptr));
     }
     if (args.type==_STRNG &&  args.subtype==-1) return  args;
     if (is_zero(args) && args.type!=_VECT)
@@ -3551,7 +3553,7 @@ namespace giac {
 	  return gensizeerr(contextptr);
 	return randbinomial(v[0].val,v[1]._DOUBLE_val,contextptr);
       }
-      double p=giac_rand(contextptr)/(rand_max2+1.0);
+      double p=giac_rand_uniform(contextptr);
       v.push_back(p);
       return icdf(nd)(gen(v,_SEQ__VECT),contextptr);
     }
@@ -3564,8 +3566,8 @@ namespace giac {
 	  return giac_rand(contextptr)/(rand_max2+1.0);
       }
       if (args.subtype==0){
-	double d=giac_rand(contextptr)*double(args._VECTptr->size())/(rand_max2+1.0);
-	return (*args._VECTptr)[int(d)];
+	int d=giac_rand_below(int(args._VECTptr->size()),contextptr);
+	return (*args._VECTptr)[d];
       }
       vecteur & v=*args._VECTptr;
       int s=int(v.size());
@@ -3687,13 +3689,87 @@ namespace giac {
   static define_unary_function_eval (__shuffle,&_shuffle,_shuffle_s);
   define_unary_function_ptr5( at_shuffle ,alias_at_shuffle,&__shuffle,0,true);
 
+  gen _randperm(const gen & a,GIAC_CONTEXT){
+    if (a.type==_INT_ && a.val>=0)
+      return vector_int_2_vecteur(randperm(a.val,contextptr),contextptr);
+    if (a.type==_VECT && a.subtype!=_SEQ__VECT)
+      return _shuffle(a,contextptr);
+    return gentypeerr(contextptr);
+  }
+  static const char _randperm_s []="randperm";
+  static define_unary_function_eval (__randperm,&_randperm,_randperm_s);
+  define_unary_function_ptr5( at_randperm ,alias_at_randperm,&__randperm,0,true);
+
+  static bool sample_weight_value(const gen & g,double & w,GIAC_CONTEXT){
+    gen e=g.evalf(1,contextptr);
+    if (e.type==_INT_){ w=e.val; return w>=0; }
+    if (e.type==_DOUBLE_){ w=e._DOUBLE_val; return std::isfinite(w) && w>=0; }
+    return false;
+  }
+
+  static gen sample_weighted(const vecteur & a,const vecteur & wg,int n,bool replace,GIAC_CONTEXT){
+    int N=int(a.size());
+    if (n<0 || (!replace && n>N)) return gendimerr(contextptr);
+    if (wg.size()!=a.size()) return gendimerr(contextptr);
+    vector<double> w(N); double total=0;
+    for (int i=0;i<N;++i){
+      double x; if (!sample_weight_value(wg[i],x,contextptr) || !std::isfinite(x))
+        return gensizeerr("sample: weights must be finite and non-negative");
+      w[i]=x; total+=x;
+    }
+    if (!std::isfinite(total) || total<=0) return gensizeerr("sample: weights sum must be positive");
+    vector<char> used(N,0);
+    vecteur res; res.reserve(n);
+    for (int k=0;k<n;++k){
+      double sum=0;
+      for (int i=0;i<N;++i) if (!used[i]) sum+=w[i];
+      if (!(sum>0)) return gendimerr(contextptr);
+      double u=giac_rand_uniform(contextptr)*sum, cum=0; int pick=-1;
+      for (int i=0;i<N;++i){
+        if (used[i]) continue;
+        cum+=w[i];
+        if (u<cum && w[i]>0){ pick=i; break; }
+      }
+      if (pick<0) for (int i=N-1;i>=0;--i) if (!used[i] && w[i]>0){ pick=i; break; }
+      if (pick<0) return gendimerr(contextptr);
+      res.push_back(a[pick]);
+      if (!replace) used[pick]=1;
+    }
+    return res;
+  }
+
   gen _sample(const gen & args,GIAC_CONTEXT){
-    if (args.type!=_VECT || args._VECTptr->size()!=2)
+    if (args.type!=_VECT || args._VECTptr->size()<2 || args._VECTptr->size()>4)
       return gensizeerr(contextptr);
-    gen a=args._VECTptr->front(),b=args._VECTptr->back();
-    if (a.type!=_VECT || !is_integral(b) || b.type==_ZINT || b.val<0)
+    const vecteur & av=*args._VECTptr;
+    gen a=av[0],b=av[1];
+    if (a.type!=_VECT || b.type!=_INT_ || b.val<0)
       return gensizeerr(contextptr);
-    return _rand(makesequence(b,a),contextptr);
+    int n=b.val;
+    if (av.size()==2)
+      return _rand(makesequence(b,a),contextptr); // upstream: without replacement
+    bool have_weights=false, replace=true;
+    if (av[2].type==_VECT){
+      have_weights=true;
+      if (av.size()==4){
+        if (av[3].type!=_INT_) return gentypeerr(contextptr);
+        replace=av[3].val!=0;
+      }
+    }
+    else {
+      if (av.size()==4 || av[2].type!=_INT_) return gentypeerr(contextptr);
+      replace=av[2].val!=0;
+    }
+    if (have_weights)
+      return sample_weighted(*a._VECTptr,*av[2]._VECTptr,n,replace,contextptr);
+    if (a._VECTptr->empty())
+      return n==0 ? vecteur(0) : gendimerr(contextptr);
+    if (!replace)
+      return _rand(makesequence(b,a),contextptr);
+    vecteur res; res.reserve(n);
+    for (int k=0;k<n;++k)
+      res.push_back((*a._VECTptr)[giac_rand_below(int(a._VECTptr->size()),contextptr)]);
+    return res;
   }
   static const char _sample_s []="sample";
   static define_unary_function_eval (__sample,&_sample,_sample_s);
@@ -3702,44 +3778,45 @@ namespace giac {
   gen _srand(const gen & args,GIAC_CONTEXT){
     if ( args.type==_STRNG &&  args.subtype==-1) return  args;
     if (args.type==_INT_){
-      int n=args.val;
-#ifdef GIAC_HAS_STO_38
-      n = (1000000000*ulonglong(n))% 2147483647;
-#endif
-#if !defined FXCG && !defined TICE
-      srand(n);
-#endif
-      rand_seed(n,contextptr);
+      rand_seed((unsigned int)args.val,contextptr);
+      return args;
+    }
+    if (args.type==_VECT && args._VECTptr->size()==8){
+      unsigned int st[8];
+      for (int i=0;i<8;++i){
+        const gen & e=(*args._VECTptr)[i];
+        if (e.type!=_INT_) return gentypeerr(contextptr);
+        st[i]=(unsigned int)e.val;
+      }
+      rand_state_set(st,contextptr);
       return args;
     }
     else {
-#if defined RTOS_THREADX || defined BESTA_OS
-      int t=PrimeGetNow();
-#else
-#if defined FXCG || defined TICE
-      int t=RTC_GetTicks();
-#else
-#if defined NSPIRE_NEWLIB
-      int t=millis();
-#else
-      int t=int(time(NULL));
-#endif
-#endif // FXCG
-#endif // RTOS/BESTA
-      t = (1000000000*ulonglong(t))% 2147483647;
-#ifdef VISUALC
-      // srand48(t);
-#endif
-      rand_seed(t,contextptr);
-#if !defined FXCG && !defined TICE
-      srand(t);
-#endif
-      return t;
+      return (int)seed_random_from_entropy(contextptr);
     }
   }
   static const char _srand_s []="srand";
   static define_unary_function_eval (__srand,&_srand,_srand_s);
   define_unary_function_ptr5( at_srand ,alias_at_srand ,&__srand,0,T_RETURN);
+
+  gen _randseed(const gen & args,GIAC_CONTEXT){
+    if (args.type==_STRNG && args.subtype==-1) return args;
+    return (int)rand_seed_value(contextptr);
+  }
+  static const char _randseed_s []="randseed";
+  static define_unary_function_eval (__randseed,&_randseed,_randseed_s);
+  define_unary_function_ptr5( at_randseed ,alias_at_randseed,&__randseed,0,true);
+
+  gen _randstate(const gen & args,GIAC_CONTEXT){
+    if (args.type==_STRNG && args.subtype==-1) return args;
+    unsigned int st[8]; rand_state_get(st,contextptr);
+    vecteur v(8);
+    for (int i=0;i<8;++i) v[i]=(int)st[i];
+    return v;
+  }
+  static const char _randstate_s []="randstate";
+  static define_unary_function_eval (__randstate,&_randstate,_randstate_s);
+  define_unary_function_ptr5( at_randstate ,alias_at_randstate,&__randstate,0,true);
 
   static gen symb_char(const gen & args){
     return symbolic(at_char,args);
@@ -7723,7 +7800,7 @@ namespace giac {
     unsigned int i=0;
     if ( g.type==_STRNG &&  g.subtype==-1) return  g;
     //return clock();
-    return ++i;//RTC_GetTicks();
+    return int(++i);//RTC_GetTicks();
   }
   static const char _monotonic_s []="monotonic";
   static define_unary_function_eval (__monotonic,&_monotonic,_monotonic_s);

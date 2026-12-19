@@ -238,7 +238,7 @@ namespace giac {
 #ifdef FXCG
       return RTC_GetTicks();
 #else
-      return millis();
+      return int(millis());
 #endif
     }
     double delta;

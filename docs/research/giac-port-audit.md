@@ -490,3 +490,211 @@ F3 绘图与 `kplot.cc/khelp.cc`，保持裁剪即可。
   - 仍未解锁：`quaternion(1,2,3,4)`（`quater.cc` 未移植）、`igamma(1,2)` 原样返回、`svd` 非对称矩阵返回 "Done"
     （奇异值 `svd(M,-2)` 正常）、`split(12345)` 不是按位拆分（`split` 是代数/字符串分割）。
 
+### 9.13 2026-12-19：高精度 evalf、四元数、igamma、svl（_p39.py）
+
+#### 9.13.1 根因与注册项
+- `igamma`：`kusual.cc` 早已实现 `_lower_incomplete_gamma`，只是 `static_lexer.h/-_.h` 只有 `igamma_exp`、没有 `igamma`。
+  在词法表补 `{"igamma",0,9,13}` → `at_lower_incomplete_gamma`；`_p25.py` 增加 synthetic 条目，重建后仍保留。
+  `igamma(1,2)` = `-1/exp(2)+1`、`evalf(igamma(1,2))` = `0.864665`，`igamma(2,2)` = `-3/exp(2)+1`。
+- `svl`：`krpn.cc` 已有 `_SVL`（内部是 `_svd(makesequence(args,-2))`），`rpn.h/static_extern.h` 也已声明 `at_svl`，
+  缺的是别名注册与词法项。补 `__svl`/`at_svl` 和 `{"svl",0,9,13}` 后 `svl([[3,0],[0,4]])`=`[3.0, 4.0]`。
+  词法表从 714 条增至 **717 命令**（新增 `igamma/quaternion/svl`）。
+- 四元数：`quater.h` 原本在 `NO_RTTI` 下整段隐藏；上游 `quater.cc` 的 char2/Galois 部分依赖新版 API，不强行移植。
+  本版只保留四元数：`gen_user::user_kind()` 默认 0、`quaternion` 返回 1；`quater.cc` 实现构造/加减乘除/共轭/
+  实部/模/逆/整数幂/比较/打印与 1 或 4 参数 `_quaternion`，并注册 `at_quaternion`。
+- `kgen.cc` 启用 USER 分派（eval/evalf/conj/re/im/abs/arg/+-*/inv/pow/比较/is_zero/is_one/is_minus_one/print）；
+  混合 gen 与 user 运算保持 user-first（`(*b._USERptr)+a`），避免 `gen_user` 隐式转回 `gen` 造成递归。
+  **关键修复**：`is_zero` 的 `#ifdef WITH_UNITS` 中 `case _SYMB` 在非 unit 分支必须 `return false;`，
+  否则 `_SYMB` 落入紧随其后的 `case _USER` 解引用错误指针：主机直接崩溃，板子上表现为 `sin(pi/6)`、
+  `simplify`、`integrate`、`igamma(1,2)` 等全部超时。已修，并在主机回归中保留这些普通表达式用例。
+
+#### 9.13.2 evalf 高精度（无 MPFR 的软件子集）
+- 新增 `giac-port/highprec.h`、`giac-port/khighprec.cc`：tommath 定点数，`S=ndigits+12` 个十进制小数位，
+  支持 `ndigits` 15–120；`_evalf` 在 `ndigits>14` 时先调用 `hp_evalf`，失败才返回原来的
+  `Longfloat library not available`。`print_FRAC` 对 `subtype<=-15` 用 `hp_format_fraction` 四舍五入到有效位并去尾零。
+- 支持：`pi`、`euler_gamma`、`e`、有理数/小数、四则运算、整数幂与正底数一般幂、`sqrt/exp/ln/sin/cos/tan/`
+  `asin/acos/atan/sinh/cosh/tanh/abs`。`pi` 用 Machin 公式，`exp/ln` 用 Taylor/级数，`atan` 用半角降幅。
+- 已实测：`evalf(pi,20)`=`3.1415926535897932385`、`evalf(pi,50)`=`3.1415926535897932384626433832795028841971693993751`、
+  `evalf(pi,120)` 与标准 120 位一致；`evalf(sqrt(2),20)`、`evalf(exp(1),20)`、`evalf(ln(2),20)`、
+  `evalf(sin(1),20)`、`evalf(atan(1),20)`、`evalf(asin(1/2),20)`、`evalf(2^(1/3),20)` 均通过。
+- 限制：不是完整 MPFR；不支持复数、积分、符号函数、超过 120 位等，失败时仍提示 Longfloat library not available。
+  小数字面量（如 `0.5`）进入 giac 后本身已是机器 double，要测 20 位应使用精确有理数（如 `1/2`）。
+  旧的 tommath `mp_expt_d` 不可靠，定点缩放改用十进制字符串 `mp_read_radix` 构造 10^S（不再调用它）。
+
+#### 9.13.3 主机复现工具
+- `tools/build_giac_host.sh` 补 `-DRELEASE -DWITH_SHEET`，并修正 `-DDUBLEVAL` 拼写错误为 `-DDOUBLEVAL`（否则主机用 8 字节 gen 布局，
+  静态常量会截断 64 位指针）。`tools/giac-host/giac_host_main.cc` 改为逐条求值 CLI；`stub/ce_stubs.cc` 去掉与真实实现重复的桩并补小内存分配钩子。
+- `giac-port/gen.h` 的 `ESP32_PORT/DOUBLEVAL` 别名：`alias_gen` 联合先放 `ulonglong value64`、静态指针用 `ulonglong(ptr)` 初始化，
+  `_WIN32` 下 `alias_ref_symbolic` 去掉 32 位 Xtensa 才需要的 `_pad1`；这些只修主机 64 位布局，ESP32 路径语义不变。
+- 新增 `tools/test_giac_host.py`：32+4=**36/36** 通过（高精度、四元数、igamma、svl 及 4 条普通符号回归）。
+
+#### 9.13.4 构建与实测
+- 最终镜像：`calc.bin` **0x3948d0（3,754,192 B ≈3.75 MB）**，4.5 MB OTA 槽余量 `0xeb730`（20%）。
+- 真机 COM3：`tools/verify_khicas.py --port COM3` **122/122，206.2 s**（A CAS 87 + B UI 16 + M 5 + S 8 + C 6）；
+  `--all` 含 D 组共 123 项。新增 16 条 CAS 用例：5 条高精度、7 条四元数、2 条 igamma、2 条 svl。
+- `tools/bench_khicas.py` **30/30**：`2+2` 17.3 ms、`evalf(pi)` 20.4 ms、`evalf(sin(1))` 19.2 ms、`gcd` 20.7 ms、
+  `isprime` 49.6 ms、`expand^30` 92.8 ms、`expand^50` 111.9 ms、`integrate sqrt` 209.8 ms、截屏 0.207–0.218 s。
+- 回归记录：启用 USER 分派后曾因 `is_zero` 的 `_SYMB` 落入 `_USER` 造成 18 项超时（verify 103/122，584 s）；
+  修复后重跑全部通过。
+
+### 9.14 2026-12-19：移植上游特殊函数、调和数、LambertW 与 is_matrix（_p40.py）
+
+#### 9.14.1 审计
+- 对照 giac-2.1.0/src：giac-port 已有全部 40 个 giac-ref .cc 文件；`lgamma`（kusual.cc）、`ugamma`（kmoyal.cc 的上不完全伽马，打印名 `ugamma`）、`is_matrix`（kmisc.cc）已有活动实现但未在词法表/声明中启用。giac 2.1.0 新增 `harmonic` 与 `LambertW`。`Li` 依赖未移植的 `Ei`，Airy/Bessel 依赖 GSL/j0，暂跳过。
+
+#### 9.14.2 实现
+- `patches/_p25.py` 增加 synthetic 词法条目 `lgamma→at_lgamma`、`ugamma→at_upper_incomplete_gamma`、`harmonic→at_harmonic`、`is_matrix→at_is_matrix`、`LambertW→at_LambertW`；重建 `static_lexer.h/_` 后 **722 命令**（478 kept + 244 added，较 _p39 的 717 新增 5 个）。`static_extern.h` 补齐 extern 声明。
+- `kmoyal.cc` 移植 2.1.0 `_harmonic` 及注册：`harmonic(n)`/`harmonic(e,n)` = ∑_{k=1}^n 1/k^e，整数 n≤1e7，`harmonic(e,inf)→Zeta(e)`；例：`harmonic(3)`=11/6、`harmonic(2,3)`=49/36、`harmonic(3,2)`=9/8、`harmonic(2,inf)`=1/6*pi^2。
+- `kusual.cc` 移植 LambertW：`LambertW(x)` / `LambertW(x,n)`，n=0/-1 实数分支，数值 Newton/Halley 求解及原像恒等式；`taylor_LambertW`（0 点展开 x-x^2+3/2*x^3-8/3*x^4+…）、`d_LambertW`；注册 `at_LambertW`。
+- 关键修复：`gen::gen(complex<double>)` 在 kgen.cc 总是生成 `_CPLX` subtype 3；`_LambertW` 数值分支先返回 complex<double> 会让 `evalf(LambertW(-0.1),20)` 失败。改为返回 `gen(w.real(),w.imag())`（零虚部时为 _DOUBLE_）。
+- `khighprec.cc` 增加 `hp_lambertw` 并接入高精度 evalf：支持 15–120 位，实数主支与下支 n=-1（仅 [-1/e,0)）；Halley 迭代上限 200；下支初值统一取 `-1-sqrt(2*(1+e*x))`，修复接近 0 时耗时挂起（-1/10,-1/100,-1e-6 均快速收敛）。其余分支/复数/非实数返回 false，仍提示 Longfloat library not available。
+- 示例：`lgamma(5)`=ln(24)、`evalf(lgamma(5))`=3.17805；`evalf(ugamma(2,3))`=0.199148；`is_matrix([[1,2],[3,4]])`=true、`is_matrix([1,2])`=false；`LambertW(1.0)`=0.567143、`LambertW(-0.1,-1)`=-3.57715、`LambertW(exp(1))`=1、`diff(LambertW(x),x)`=LambertW(x)/x/(1+LambertW(x))、`taylor(LambertW(x),x,4,0)`=x-x^2+3/2*x^3-8/3*x^4；`evalf(LambertW(1),20)`=0.567143290409783873；`evalf(LambertW(1),50)`=0.56714329040978387299996866221035554975381578718651；`evalf(LambertW(-1/10,-1),20)`=-3.5771520639572972184。
+
+#### 9.14.3 验证与镜像
+- 主机：`tools/test_giac_host.py` 从 36 增至 **55/55** 通过（新增 19 条，包括新功能及普通表达式回归）。
+- 固件：`calc.bin` **0x396f80（3,764,096 B ≈3.76 MB）**，4.5 MB OTA 槽余量 `0xe9080`（20%）。
+- 真机 COM3：`verify_khicas.py --port COM3` **138/138，225.1 s**（A CAS 103 + B UI 16 + M 5 + S 8 + C 6）；`--all` 含 D 组共 139 项。新增 16 条 CAS 用例（lgamma 符号/数值、evalf(ugamma)、harmonic 3/2,3/inf、is_matrix true/false、LambertW 数值/下支/导数/Taylor、高精度 LambertW 20/50 位与负分支）。首轮 137/138：板端输出 `1/6*pi^2` 与期望 `pi^2/6` 写法不同，调整期望后全过。
+- `bench_khicas.py --out logs/bench_khicas.json` **30/30**：2+2 21.0 ms、evalf(pi) 15.4 ms、evalf(sin(1)) 19.1 ms、gcd 16.3 ms、isprime 53.2 ms、expand^30 87.3 ms、expand^50 94.4 ms、integrate sqrt 221.0 ms、截屏 0.199–0.217 s。
+- 补丁：`patches/_p40.py` 是以 `_p39.py` 已应用状态为基线的幂等 delta（当前把全部差异打包为单个 DIFF，reverse-check 跳过重复应用）；新增词法/声明/实现/测试/文档。
+
+### 9.15 2026-12-19：裁剪引入 Netlib Cephes 实现 Airy/Bessel（_p41.py）
+
+#### 9.15.1 审计与选型
+- 上游 giac-2.1.0 的 `Airy_Ai/Bi` 依赖 GSL（`HAVE_LIBGSL`）；`Bessel` 的 J/Y 仅整数阶调用 libm `j0/j1/jn/y0/y1/yn`，且在 `KHICAS/BESTA_OS/FXCG/__MINGW_H` 下直接返回 `Bessel not implemented`；I/K 即使桌面版也保持符号。ESP32 picolibc 的 math.h 虽声明 `j0/y0/jn`，但 libm.a/libc.a 中没有可链接符号，不能直接开启上游路径。
+- 选用 Netlib Cephes 2.8（<https://netlib.org/cephes/>），按需裁剪 17 个 C 文件 + `mconf.h`，保留 Moshier 版权头和 Netlib readme 的 free-use/no-warranty 声明；全部按独立 C 翻译单元编译，不链接第三方库。`giac-port/cephes/README.md` 记录来源与本地改动。
+- 文件：`airy.c`、`j0.c`、`j1.c`、`jn.c`、`jv.c`、`yn.c`、`i0.c`、`i1.c`、`iv.c`、`k0.c`、`k1.c`、`kn.c`、`hyperg.c`、`gamma.c`、`polevl.c`、`chbevl.c`、`cephes_giac.c`，加 `mconf.h`。`mconf.h` 增加 include guard 与 `cephes_*` 符号改名宏，避免和 libm 冲突；`cephes_giac.c` 定义所需常量、静默 `mtherr`、`isfinite` 兼容函数和 `cephes_giac_*` 包装；`polevl.c/chbevl.c` 补 `#include "mconf.h"`。
+- 包装修正：整数阶 J 改用 `jv()`（Cephes `jn()` 注释明确不适用于大 x；x=50,n=3/5/10 原误差约 1e-4/1.5e-4/3e-7，改后与 SciPy 一致）；I 对负 x 用 `I_n(-x)=(-1)^n I_n(x)`；K 的 n>31 因 Cephes `MAXFAC=31` 返回 `MAXNUM`，改用 K0/K1 的稳定向上递推（n=50,x=50 → 4.00601e-13）；J/I 的负阶与负自变量按奇偶关系归一。
+- 主机 SciPy 1.18 网格对照（Airy/J/Y/I/K）：Airy 相对误差约 2.9e-14、J 约 2.5e-14、Y 约 4.6e-14、I 约 1.8e-14；K 在 Cephes 文档标注的 x≈10 crossover 附近约 2e-10，其余更优。验证脚本/探针为临时文件，不随固件提交。
+
+#### 9.15.2 实现
+- `giac-port/kmoyal.cc`：`Airy_Ai/Bi` 在 `x.evalf(1)` 为 `_DOUBLE_` 时调用 Cephes，否则返回 `symbolic(at_Airy_*)`；`Bessel(g,kind)` 复用现有 `find_n_x`，数值分支返回 double，否则返回 `symbolic(at_Bessel*)`。移植大写 `_BesselI/J/K/Y` 与小写 `_besselI/J/K/Y` 及注册（小写沿用上游 `bessel(g,kind)` 对向量 `[x,n]` 反转的语义）。
+- `firmware/components/khicas/CMakeLists.txt` 追加 17 个 Cephes C 文件；`tools/build_giac_host.sh` 增加 `gcc -std=gnu11` 的 C 编译循环。`patches/_p25.py` 重新生成静态词法表：478 kept + 254 added = **732**（较 722 增加 10：`Airy_Ai/Bi`、`BesselI/J/K/Y`、`besselI/J/K/Y` 已在 full 表，定义激活后自动纳入，无需 synthetic 条目）；`static_extern.h` 原本已有声明。
+
+#### 9.15.3 验证与镜像
+- 主机 `tools/test_giac_host.py`：55 → **75/75** 通过（新增 20 条 Airy/Bessel：负阶/负参数、大 x、大 K 阶、小写命令、符号回退）。
+- 固件：`calc.bin` **0x3a12a0（3,805,856 B ≈3.81 MB）**，4.5 MB OTA 槽余量 `0xded60`（19%）。COM3 刷写后实机快测：`Airy_Ai(1)`→0.135292、`Airy_Bi(1)`→1.20742、`BesselJ(3,50)`→0.0927348、`BesselY(2,10)`→-0.00586808、`BesselI(10,-20)`→3.5402e6、`BesselK(50,50)`→4.00601e-13，0.01–0.03 s。
+- 真机 COM3：`verify_khicas.py --port COM3` **158/158，248.8 s**（A CAS 123 + B UI 16 + M 5 + S 8 + C 6）；`--all` 含 D 组共 159 项；新增 20 条 Cephes CAS 用例。
+- `bench_khicas.py --out logs/bench_khicas.json` **30/30**：`2+2` 10.4 ms、`evalf(pi)` 19.7 ms、`evalf(sin(1))` 18.1 ms、`gcd` 20.0 ms、`isprime` 56.1 ms、`expand^30` 74.0 ms、`expand^50` 111.5 ms、`integrate sqrt` 213.9 ms、截屏 0.200–0.203 s。
+- 补丁：`patches/_p41.py` 是以 post-_p40 状态为基线的幂等 delta（reverse-check 跳过重复应用），包含 Cephes 目录、`kmoyal.cc`/构建/词法表/测试/文档。注意 `_p40.py` 当时未包含 `教程.md`，`_p41.py` 顺带补齐从 _p39 教程到当前 Cephes 状态的差异，重放 `_p39.py`→`_p40.py`→`_p41.py` 可得到最终文件。
+
+#### 9.15.4 Netlib 进一步调研（未移植候选）
+- **Cephes `misc.tgz`（最高优先，下一批）**：`fresnl.c`（Fresnel S/C）、`sici.c`（Si/Ci）、`shichi.c`（Shi/Chi）、`dawsn.c`（Dawson）、`ei.c`（Ei）、`expn.c`（En）、`polylog.c` + `spence.c`/`zetac.c`/`fac.c`/`powi`（polylog/二对数）；依赖主要是已在树内的 `polevl/chbevl/gamma`。当前活动词法表缺少这些命令（full 表虽有 `Si/Ci/Ei` 符号且 `usual.h` 有声明，但无定义），与 giac 现有函数互补，体积和移植成本小。
+- **Cephes `ellf.tgz`（高优先）**：`ellpk/ellik/ellie/ellpe/ellpj`，覆盖完全/不完全椭圆积分和 Jacobi 椭圆函数；同样是独立 C、依赖 `polevl`。当前 giac-port 活动命令里没有椭圆积分/Jacobi 函数；移植时需明确参数约定（Cephes 的 m 参数 vs 模数 k）并统一命名。
+- **Cephes `cprob.tgz`（低优先）**：normal/chi-square/Student/F/binomial/Poisson/beta/gamma 的 CDF/ICDF 与已启用的 giac 概率分布高度重复，只值得挑少数缺失特例；`cmath.tgz`、`c9x-complex`、`qfloat`、`linalg`、`polyn` 与现有 libm/giac 功能重叠或体积不合算。
+- **其他 Netlib**：`amos`（Fortran 复 Airy/Bessel，精度好但需 f2c 且体积较大，只有以后要复数/实阶 Bessel 才值得）；`specfun`/`fn`/`slatec`（Fortran 大型特殊函数集合，和 Cephes 重叠多、f2c 成本高，不建议整体引入）；`quadpack`（Fortran 自适应积分，可能增强数值积分但移植量大且现有 intgab 已可用）；`minpack`/`odrpack`（Fortran 非线性最小二乘，非计算器核心）；`ode`/`dassl`（Fortran ODE/DAE，超出当前范围）；`fftpack`/`random` 与已有 fft/rand 重复；`qfloat`/`mpfun` 高精度包体积大，现有 tommath 软件高精度已覆盖所需 15–120 位。结论：近期只建议继续裁剪 Cephes 的 `misc` 与 `ellf`，无需引入整套其他 Netlib 库。
+### 9.16 2026-12-19：双 6 MB OTA 扩容与 Cephes misc/ellf（_p42.py）
+
+#### 9.16.1 分区扩容
+- 原分区为 `ota_0/ota_1` 各 4.5 MB、`storage` 6.9 MB（起始 `0x4A0000`）。`calc.bin` 已从早期约 3.7 MB 增至 `0x3a12a0`（3,805,856 B），4.5 MB 槽仅余约 19%，继续移植特殊函数/算法库的固件余量偏紧。
+- `_p42.py` 重排 `firmware/partitions.csv`，把 16 MB Flash 全部分配且无重叠：`nvs` 0x9000/24 KB、`phy_init` 0xF000/4 KB、`otadata` 0x10000/8 KB、`ota_0` **0x20000 起 6 MB**、`ota_1` **0x620000 起 6 MB**、`storage` **0xC20000 起 0x3E0000（3.875 MiB，FAT）**；末地址恰为 0x1000000。`nvs/phy/otadata` 与启动器/应用偏移不变，两个 OTA 应用槽均 64 KB 对齐。
+- 收益：当前镜像 `0x3ab870`（3,848,304 B ≈3.85 MB 十进制/3.67 MiB）在 6 MiB 槽内余量 `0x254790`（2,443,152 B，38.8%，约 39%），比扩容前 19% 加倍；代价是 FATFS storage 从 6.9 MiB 缩到 3.875 MiB，仍足够保存 11 个示例、会话与常规用户文件。
+- 兼容性：storage 偏移/容量改变，旧固件的 `/storage` 文件不保留；新分区首次启动自动格式化并挂载。刷写后启动日志确认：`I (82) boot:  5 storage Unknown data 01 81 00c20000 003e0000`、加载应用偏移 0x20000、`I (1428) ce_fs: AppVar store at /storage, 3900 KB total, 3856 KB free`，内部 SRAM 空闲约 145 KB。
+
+#### 9.16.2 Cephes misc/ellf 实现
+- 继续从 Netlib Cephes 2.8（<https://netlib.org/cephes/>）裁剪并保留原始版权头/readme 声明，新增 15 个独立 C 文件到 `giac-port/cephes/`：misc 的 `fresnl.c`、`sici.c`、`shichi.c`、`dawsn.c`、`ei.c`、`expn.c`、`polylog.c`、`spence.c`、`zetac.c`、`fac.c`；ellf 的 `ellpk.c`、`ellik.c`、`ellie.c`、`ellpe.c`、`ellpj.c`。只链接 C 标准数学库，无第三方运行时。
+- `cephes/mconf.h` 追加 `dawsn/ei/ellie/ellik/ellpe/ellpj/ellpk/expn/fac/fresnl/polylog/powi/shichi/sici/spence/zetac → cephes_*` 改名宏，保持 include guard。`cephes/cephes_giac.c` 增加 `extern` 声明、本地 `double powi(double,int)`（polylog 需要，支持负指数）与 `cephes_giac_*` 包装；外部椭圆积分以标准参数 **m=k²** 暴露，`ellpk_m/ellpe_m` 转成 Cephes 的 `ellpk(1-m)/ellpe(1-m)`；负自变量 Ei 走 `-expn(1,-x)`。`cephes/README.md` 补全来源、文件清单、域与参数约定。
+- 新文件 `giac-port/kcephes_more.cc`：双精度实数包装、参数检查、命令注册。启用 `Si`、`Ci`、`Ei`、`Shi`、`Chi`、`Dawson`、`FresnelS`、`FresnelC`、`expn(n,x)`、`polylog(n,x)`、`EllipticK(m)`、`EllipticE(m)`、`EllipticE(phi,m)`、`EllipticF(phi,m)`、`JacobiSN/CN/DN/AM(u,m)`；单参数函数按上游 `apply()` 风格逐项作用于列表（如 `EllipticE([0,0.5,1])`）。
+- 定义域/回退：Si/Ci/Shi/Chi/Ei/Fresnel/Dawson 为实数全域（Ci/Chi/Ei 的 0 点保留符号）；`expn` 要求 n≥0,x≥0（x=0 时 n<2 符号）；`polylog` 实数 x≤1、整数 n∈[-1,170]（x=1 仅 n≤1 收敛，否则符号）；`EllipticK` 0≤m<1、`EllipticE/F` 0≤m≤1（m=1 的 F 仅 |φ|<π/2）；`Jacobi*` 0≤m≤1。非实数、非有限、越界或不支持分支均逐项返回符号表达式，不静默给出错误数值。
+- 集成：`firmware/components/khicas/CMakeLists.txt` 的 giac `.cc` 列表加入 `kcephes_more`，C 列表加入 15 个新 Cephes C 文件。`giac-port/static_extern.h` 追加新的 `at_*` 声明（`at_Si/Ci/Ei` 原已存在）；`patches/_p25.py` 为 14 个新名字加 synthetic 词法条目，Si/Ci/Ei 由 full 词法表在定义激活后自动纳入。重新生成静态词法表为 **492 kept + 257 added = 749 命令**（_p41 为 732，新增 17 个可调用名）。
+
+#### 9.16.3 数值正确性、测试与镜像
+- 主机：`bash tools/build_giac_host.sh` 编译 `ok=195 bad=0` 并链接成功；`tools/test_giac_host.py` 从 75 增至 **136/136** 通过（新增 61 条，覆盖各函数典型值/边界/列表映射/符号回退）。
+- 与 SciPy 1.18/mpmath 的网格对照：FresnelS/C、Si/Ci、Shi/Chi、Dawson、Ei、expn、polylog 及椭圆 K/E/F 的最坏相对误差约 ≤1.5e-15；Jacobi 在 m→1 附近因条件数变差：最坏 `JacobiDN(u=10,m=0.999999)` 约 4.31e-12、`JacobiAM(10,1)` 余弦偏差约 1.76e-12（整体最坏 4.3077e-12）。这是 Cephes 双精度 + 近奇异极限的正常表现，README 已注明域。验证用探针/脚本为临时文件，不随工程保留。
+- 板端快测（COM3，约 0.02–0.03 s/项）：`FresnelS(1)`=0.438259、`Si(1)`=0.946083、`Shi(1)`=1.05725、`Dawson(1)`=0.53808、`Ei(-1)`=-0.219384、`expn(1,2)`=0.0489005、`polylog(2,0.5)`=0.582241、`polylog(3,1)`=1.20206、`EllipticK(0.5)`=1.85407、`EllipticE(0.5)`=1.35064、`EllipticF(pi/3,0.5)`=1.14243、`JacobiSN(1,0.5)`=0.803002、`JacobiDN(1,0.5)`=0.823161。
+- 固件镜像：`calc.bin` **0x3ab870（3,848,304 B ≈3.85 MB）**；`idf build` 后 `idf -p COM3 flash` 成功，新 storage 自动格式化并正常挂载。`tools/verify_khicas.py --port COM3`：**195/195 通过，282.8 s**（2026-12-19 21:21:29 报告；A CAS 160 + B UI 16 + M 5 + S 8 + C 6；特殊函数类从 30 项增至 67 项，新增 37 条 misc/ellf 用例）。`--all` 含 D 组共 196 项。
+- `tools/bench_khicas.py --port COM3 --out logs/bench_khicas.json`：**30/30**（2+2 20.8 ms、evalf(pi) 21.6 ms、evalf(sin(1)) 17.5 ms、gcd 10.3 ms、isprime 57.8 ms、expand^30 77.7 ms、expand^50 106.1 ms、integrate sqrt 216.4 ms、截屏 0.208–0.215 s）；小表达式受单次测量波动影响，与 0x3a12a0 基线相当。
+- 补丁与文档：`patches/_p42.py` 以 post-_p41 状态为基线（单 DIFF，reverse-check 幂等跳过）记录分区表、`giac-port/cephes/` 新增文件与 glue、`kcephes_more.cc`、词法表/声明、CMake、主机测试、`verify_khicas.py` 与文档更新；同步更新 `AGENTS.md`、`教程.md` 与本记录。旧 `0x3a12a0` 基线保留在各文档历史行中。
+
+### 9.17 2026-12-19：OTA 槽回收到 5 MiB、storage 5.875 MiB 与 Netlib/CAS 调研（_p43.py）
+
+#### 9.17.1 分区调整与实机验证
+- _p42 曾把两个 OTA 槽扩到 6 MiB、storage 3.875 MiB；按用户要求改为“固件 OTA 5 MB、用户自由存储约 5–6 MB”，_p43 重排 `firmware/partitions.csv`：`nvs` 0x9000/0x6000、`phy_init` 0xF000/0x1000、`otadata` 0x10000/0x2000、`ota_0` **0x20000/0x500000（5 MiB）**、`ota_1` **0x520000/0x500000（5 MiB）**、`storage` **0xA20000/0x5E0000（6,160,384 B = 5.875 MiB ≈6.16 MB 十进制，FAT）**。区间无重叠，末地址 0x1000000；两个 OTA 槽 64 KB 对齐。
+- 当前镜像 `0x3ab870`（3,848,304 B）在 5 MiB 槽内余量 `0x154790`（1,394,576 B，26.60%；IDF check_sizes 显示 27%）。storage 较 _p42 的 3.875 MiB 净增 2 MiB。偏移再次变化，旧固件的 `/storage` 数据不保留，首次启动由文件系统层自动格式化挂载；刷写后实机验证通过（含需要 storage 的 Studio 与会话项）。
+- `idf build` 退出码 0，`calc.bin` 大小不变（仅分区表/文档改动，内核未改）；`idf -p COM3 flash` 成功，esptool 校验 bootloader/partition/ota_data/calc.bin，check_sizes 输出 `Smallest app partition is 0x500000 bytes. 0x154790 bytes (27%) free.`。
+- 新布局实机验证：`tools/verify_khicas.py --port COM3` **195/195 通过，270.5 s**（2026-12-19 21:45:21 报告；A CAS 160 + B UI 16 + M 5 + S 8 + C 6）；`tools/bench_khicas.py --port COM3 --out logs/bench_khicas.json` **30/30**：2+2 20.9 ms、evalf(pi) 23.0 ms、evalf(sin(1)) 13.8 ms、evalf(sqrt(2)) 13.7 ms、2^100 26.8 ms、2^1000 24.7 ms、20! 20.7 ms、gcd 22.0 ms、isprime 57.6 ms、expand^30 78.8 ms、expand^50 106.0 ms、integrate sqrt 定积分 220.5 ms、截屏 0.201–0.217 s（2026-12-19 21:47:23 报告）。与 6 MiB 布局的 195/195、282.8 s 及 bench 数值在波动范围内一致。
+- `patches/_p42.py` 仍是历史过渡步骤（双 6 MB OTA）；`patches/_p43.py` 是 post-_p42 的幂等增量，只含分区表与文档/调研报告，不含内核修改。重放顺序为 _p42 → _p43。
+
+#### 9.17.2 调研方法与报告
+- 按用户授权，仅调研工作使用了一个 subagent：`cas-research`（provider tokenrhythm，model xing4.1-preview，text-only，未输入图像），要求必须加载 AnySearch skill 并用 CLI 查询，禁止改文件/构建/再派 subagent。它返回了中文高级 CAS 功能对比初稿；所有关键技术结论另行用本机 giac 主机可执行文件、giac-port 源码或 Netlib 官方归档交叉核对。
+- 完整报告（含 Netlib 各归档逐项评估、CAS 功能表、giac 实测、来源 URL 与优先级）见 [`docs/research/netlib-cas-roadmap.md`](netlib-cas-roadmap.md)；`docs/README.md` 已加索引。
+
+#### 9.17.3 Netlib 值得移植的候选（按优先级）
+- **P0（上游 giac 低成本补齐，非新增 Netlib 包）**：`Li` 与 `spline` 均不在当前 749 条活动词法表中，但上游 `giac-2.1.0/src/misc.cc` 已有实现。`Li` 上游为 `_Li(x)=_Ei(ln(x))`（misc.cc:7719–7724，另加 `at_Li` 注册），而 `Ei` 已在 `giac-port/kcephes_more.cc` 提供；主机实测 `evalf(Ei(ln(2)))=1.04516` 与 mpmath/SciPy 的对数积分 li(2) 一致（注意不是 0.30685）；需补 x>1 的实数域处理、x=1 奇点与定义域回退。`spline` 上游为纯符号实现（misc.cc 约 6038–6142），GSL 仅用于可选的快速数值路径，适合直接移植，优于引入 Fortran DIERCKX/FITPACK。
+- **P1 首推：Cephes `linalg.tgz` 的 `lmdif.c` → `lsq`**：Moshier 对 MINPACK 非线性最小二乘的 C 翻译，约 1792 行（含演示 main/残差函数）。当前活动词法表没有 `lsq`，只有固定模型的回归命令与 `fsolve`；移植后可做一般非线性超定拟合/非线性最小二乘。工作量中等，价值高。同包 `eigens.c`（对称 Jacobi）与 `simq.c` 重复现有 eigenvals/eigenvectors/linsolve，跳过。
+- **P1 首推：Cephes `c9x-complex.tgz` 的 `cpolylog.c` → 复数 polylog**：279 行，整数阶复数 polylog；依赖复数对数及 `powi/fac/zetac`（后三者已在 `giac-port/cephes/`），需要把旧 C99 complex 写法适配到 C++/giac。目前 `evalf(polylog(2,0.5+0.5*i))` 保持符号，实部/虚部用户只能靠公式拆算；价值高、工作量中等偏低。该包的 `cgamma.c` 不必移植（`evalf(Gamma(1+2*i))` 已工作），归档中也没有复数 Bessel/Airy。
+- **P2 可选：Cephes `cprob.tgz` 的 `kolmogorov.c`**（243 行，Kolmogorov-Smirnov 分布；当前 `kolmogorov(1.0)` 保持符号）。cprob 其余多数是已有分布（二项/负二项/泊松/正态/Student/卡方/Fisher/gamma/beta/几何/指数/均匀/Weibull/Cauchy）的重复实现，优先级低。
+- **不建议整包移植**：`ode.tgz` 与可用 `odesolve` 重复；`qfloat.tgz` 为 340 KB 老 x86 汇编不可移植；`polyn/remes` 用途窄；Fortran 大库（QUADPACK、MINPACK 原版、ODEPACK、AMOS、SPECFUN/FN/SLATEC、EISPACK/LAPACK/ARPACK、FITPACK 等）要么已有等价功能、要么体量与语言代价过高。AMOS 的 Fortran 复数 Airy/Bessel 是真实缺口，但列为第二梯队，需先做 C 接口封装/裁剪评估。MESCHACH、Brent、ACM TOMS 分别存在体量/重复/许可证与来源异构问题；本轮不选。
+
+#### 9.17.4 高级 CAS 功能核对与纠偏
+- 当前 `giac-port/static_lexer.h` 有 **749** 条活动命令。主机实测已可用：`odesolve(0..1,(t,y)->t+y,1)` → `[3.43657]`；`desolve(y'-y=0,y)` → `c_0*exp(x)`；`eigenvals([[2,1],[1,2]])` → 3, 1；`eigenvects` 可用；`fsolve(cos(x)=x,x,1)`=0.739085；`fMin(x^2-2*x,x)` → `seq[1]`；`gaussquad(x^2,x,0,1)`=0.333333；`interp([[0,0],[1,1],[2,4]],1.5)`=1.5；`hermite(3,x)`=`8*x^3-12*x`，legendre(2,x)、laguerre(2,x) 可用，tchebyshev1/2 在词法表中。复数 `evalf(Gamma(1+2*i))`=0.151904+0.0198049*i，`evalf(LambertW(i))`=0.374699+0.576413*i。
+- 缺失/局限（实测或词法表核对）：活动词法表无 `Li`、`spline`、`lsq`、`kolmogorov`、`hypgeom`、`erfinv`、`plotimplicit`；`evalf(polylog(2,0.5+0.5*i))` 与 `evalf(Airy_Ai(i))` 仍为符号；`evalf(BesselJ(1+i,2))` 报 `Error: Bad Argument Value`；`spline([0,1,2],[0,1,4],1.5)` 保持符号；`convert(1_m,ft)`、`convert(5_kg,lb)` 报 `Error: Bad Argument Value`，单位系统未验证为零成本可用。
+- 纠正 subagent 初稿：`plotimplicit` 不能只把 `kplot.cc:2153` 的 `#if 0` 打开——那只是 `_cercle` 分支，本移植缺少 `_plotimplicit` 定义（上游在 `giac-2.1.0/src/plot.cc:13724+`）；hermite/legendre/laguerre/tchebyshev 等正交多项式已存在，缺的是 JacobiP/Gegenbauer 等少数组；ODE 已实测可用；c9x-complex 不含复数 Bessel；单位转换不能宣称可用。
+
+#### 9.17.5 建议路线
+1. 先做 P0：`Li`（直接复用已有 Ei，补定义域）与上游符号 `spline`，改动小、用户可见。
+2. 再做 P1：Cephes `lmdif`→`lsq`；Cephes `cpolylog`→复数 `polylog`（复用 powi/fac/zetac）。
+3. 有余力再做 P2：`kolmogorov`；复数 Airy/Bessel（AMOS 裁剪或自写）；JacobiP/Gegenbauer。避免为“齐全”引入多个 Fortran 大库或 3D/触控/金融等边缘 UI 功能。
+
+#### 9.17.6 补丁与文档
+- `patches/_p43.py` 以 post-_p42 为基线生成并做 reverse-check 幂等重放测试；范围：`firmware/partitions.csv`、`AGENTS.md`、`教程.md`、`docs/README.md`、本审计新增 §9.17、新增 `docs/research/netlib-cas-roadmap.md`。调研时下载到 `tools/giac-host/netlib_survey/` 的临时归档/解压目录用 `recycle` 清理，不入库。
+
+
+### 9.18 2026-12-19：Li、spline、lsq、复数 polylog（_p44.py）
+
+#### 9.18.1 移植内容
+- `Li(x)`（对数积分）：在 `giac-port/kmisc.cc` 使用上游 2.1.0 的 `_Li(x)=_Ei(ln(x))` 并注册 `at_Li`，复用 `_p42` 已启用的 Cephes `Ei`。主机与真机：`Li(2)`→1.04516（不是 0.30685）、`Li(0.5)`→-0.378671、`Li(1.5)`→0.125065、`Li([2,3])`→`[1.04516, 2.16359]`；符号 `Li(x)`→`Ei(ln(x))`，`Li(0)`→`Ei(-infinity)`、`Li(1)`→`Ei(0)`、`Li(-1)`→`Ei(i*pi)` 保持符号。数值路径针对正实数域；负/复域经 `Ei` 可能保持符号。
+- `spline`：从上游 2.1.0 `misc.cc` 复制符号样条实现并注册 `at_spline`；默认三次样条，可指定次数。`spline([0,1,2],[1,3,0],1.5)`→1.96875、`spline(...,0.5)`→2.46875、`spline(...,[0.5,1.5])`→`[2.46875, 1.96875]`、`spline([0,1,2],[1,3,0],x,3)`→`[-5/4*x^3+13/4*x+1, 5/4*(x-1)^3-15/4*(x-1)^2-1/2*(x-1)+3]`；次数 2/4 也可用；区间外标量/列表返回 `undef`。
+- `lsq` / `LSQ`：在 `giac-port/krpn.cc` 恢复上游 2.1.0 的线性/约束 `_LSQ`（含大写 `LSQ`），同时在新增的 `giac-port/klsq.cc` 提供三参数非线性形式 `lsq(residuals, [variables...], [initial...])`（残差表达式等于 0）。非线性形式直接调用裁剪自 Cephes `linalg.tgz` 的 MINPACK `lmdif` 翻译（`giac-port/cephes/lmdif.c`，Levenberg–Marquardt + 前向差分 Jacobian；默认 ftol=xtol=gtol=1e-12，maxfev=200*(n+1)）；仅接受实有限残差/变量，返回解向量，不返回迭代诊断，维度或残差不合法时报错。线性示例 `lsq([0,1,2],[1,4,7],[1,x])`/`LSQ(...)`→`[1, 3]`；非线性示例：`lsq([u*0+v-1,u+v-4,2*u+v-8],[u,v],[0,0])`→`[3.5, 0.833333]`、指数拟合→`[2.0, 1.0]`、Rosenbrock 残差→`[1.0, 1.0]`。注意 giac 会先求值参数，若变量名之前已赋值（如验证脚本中的 `a:=5`）应改用未赋值变量；真机验证最初出现 3 个此类测试失败，改名 `u,v` 后通过。
+- 复数 `polylog`：新增 `giac-port/cephes/cpolylog.c`（改编自 Cephes `c9x-complex.tgz` 的 Moshier 整数阶复数 polylog，使用本地 `cpz` 复结构而非 C99 complex libm），在 `giac-port/kcephes_more.cc` 的 `_polylog` 中对复数参数或实轴 `x>1` 调用它（整阶 n∈[-1,170]）；实轴 x≤1 保留原实 Cephes 路径。实轴 x>1 采用主值/下割线分支：`evalf(polylog(2,2))`→`2.4674-2.17759*i`、`evalf(polylog(1,2))`→`-3.14159*i`（传入 -0.0 虚部以匹配 mpmath 分支；此前 +0 会给出相反虚部符号）。`evalf(polylog(2,0.5+0.5*i))`→`0.453985+0.643767*i`、`evalf(polylog(3,0.5+0.5*i))`→`0.48616+0.570077*i`、`evalf(polylog(2,2.0+1.0*i))`→`1.18669+2.40774*i`、`polylog(2,i)`→`-0.205617+0.915966*i`、`polylog(-1,0.5+0.5*i)`→`-1.0+i`、`evalf(polylog(5,-4+2*i))`→`-3.69814+1.68641*i`；符号 `polylog(2,x)` 保持。
+
+#### 9.18.2 词法表、构建与主机验证
+- `patches/_p25.py` 增加合成词法项 `Li`、`spline`、`lsq`、`LSQ` 并重建 `static_lexer.h/-_.h`：活动表 **753 命令**（496 kept + 257 added；此前 749）。`static_extern.h` 已有声明，无需新增。
+- `firmware/components/khicas/CMakeLists.txt` 加入 `klsq`（C++）与 `cpolylog`、`lmdif`（C）；`giac-port/cephes/README.md` 记录新增来源/接口。ESP-IDF v6.1.1 构建遇到并修复两处主机未暴露的问题：`LsqUserData::ctx` 改为 `const context *`（板端 `_lsq` 的 `contextptr` 是 const），以及删除 `lmdif.c` 内与顶层原型冲突的 K&R 声明 `int cephes_giac_lmdif_fcn();`。同时把 `kmisc.cc` 恢复为 CRLF 行尾以保持增量补丁最小。
+- 主机回归 `tools/test_giac_host.py` **163/163**（原 136 项 + p44 的 27 项：Li 5、spline 5、lsq 6、复数 polylog 11；同时把旧 `polylog(2,2)` 符号预期更新为复数值）。
+
+#### 9.18.3 实机验证（2026-12-19）
+- `calc.bin` **0x3b3a70（3,881,584 B，约 3.88 MB）**，5 MiB OTA 槽余量 `0x14c590`（1,361,296 B，约 26%）；`idf -p COM3 flash` 校验通过。
+- `tools/verify_khicas.py --port COM3`：**213/213，298.7 s**（A CAS 178 + B UI 16 + M 数学/多行输入 5 + S Studio 8 + C 上位机助手 6；`--all` 时加 D 组 AnySearch 共 214 项）。新增 18 条 p44 真机项：Li 3、spline 3、lsq 5、复数 polylog 7；首次整轮为 210/213，唯一原因是非线性 lsq 测试变量 `a` 与早先 `a:=5` 冲突，改用 `u,v` 后全部通过，内核无回归。
+- `tools/bench_khicas.py --port COM3 --out logs/bench_khicas.json`：**30/30**；`2+2` 17.8 ms、`evalf(pi)` 27.1 ms、`evalf(sin(1))` 12.8 ms、`gcd` 15.1 ms、`isprime` 50.3 ms、`expand((x+1)^30)` 69.7 ms、`expand((x+1)^50)` 100.1 ms、`integrate(sqrt(1-x^2),x,-1,1)` 216.6 ms、截屏 0.205–0.220 s（单次波动约 ±5–10 ms，与 _p43 同量级）。
+- 更新 `AGENTS.md`、`教程.md`、`docs/research/giac-port-audit.md`（本节）、`docs/research/netlib-cas-roadmap.md`（进展注记）、`tools/verify_khicas.py` 与 `tools/test_giac_host.py`；`patches/_p44.py` 为 post-_p43 基线的幂等增量。
+
+#### 9.18.4 复数与随机数后续见解
+- 复数：当前复数 `polylog` 仅整数阶 n∈[-1,170]；实轴 x>1 及复平面采用主值/下割线分支并已有数值测试；非整数阶复数 polylog 未实现。下一优先级建议复数/非整数阶 Bessel（AMOS Fortran 或自写 C，含 J/Y/I/K）、复数 Airy（渐近+递推或 AMOS）、把 `khighprec.cc` 的实数 HP 扩展为复数 HP 以支持复数 `evalf` 高精度（尤其 `Gamma/erf/LambertW` 的复数分支）；这些比继续堆实数特殊函数更补短板。当前复数 `polylog` 已能直接用于复分析教学/计算；`Ei(ln(x))` 的 `Li` 仅正实数域数值，复数 `Li` 需另行处理割线。
+- 随机数审计：`giac-port/kglobal.cc` 的 `_rand_seed` 在 ESP32 分支为 TinyMT32（默认构造种子 1234567），`giac_rand` 用 `tinymt32_generate_uint32()>>1` 取 31 位；`srand(n)` 同时设置 TinyMT 和 `std::rand`，但无参 `srand()` 只设 TinyMT（未调用 `srand(t)`），而 `kmoyal.cc` 等处仍直接调用 `rand()`，所以同一种子下不同分布函数可能走不同 PRNG、复现性不一致。建议统一所有随机源到 per-context TinyMT（删除 `std::rand` 混用），增加 `randseed()`/状态获取与恢复接口，并在启动时用 ESP32 硬件熵（如 `esp_random()`）或明确文档化“默认固定种子”；TinyMT 适合模拟/教学，不应宣称密码学安全。
+- 随机数细节：`kprog.cc` 的 `shuffle` 与 `rand_k_n` 用 `giac_rand()/double(rand_max2)` 映射，`rand_max2=2147483647`，当随机值恰等于 `rand_max2` 时可能得到索引 n（概率约 1/2^31，属越界 UB）；应改用 `rand_max2+1.0`/乘法高位+拒绝采样消除偏差与越界。`sample(v,n)` 目前是有放回抽样（`_rand([n,v])`），`shuffle(n)` 可当 `randperm` 用；可新增 `sample(v,n,replace=false)`、加权抽样/随机排列命令、`choice` 之外的无偏整数区间，以及 Poisson/几何/卡方/t/F 等分布生成器。现有 `randvector`/`ranm`/`randmatrix` 已支持多种分布参数，`randexp`/`randbinomial` 可用。
+
+#### 9.18.5 补丁与文档
+- `patches/_p44.py` 以 post-_p43（在干净 HEAD 上重放 _p39→_p43）为基线生成，单 DIFF + reverse-check 幂等跳过；包含 `giac-port/kcephes_more.cc`、`kmisc.cc`、`krpn.cc`、`klsq.cc`、`cephes/cpolylog.c`、`cephes/lmdif.c`、`cephes/README.md`、`static_lexer*.h`、`patches/_p25.py`、CMake、主机/真机测试与文档。重放顺序 _p39→_p40→_p41→_p42→_p43→_p44。
+
+
+### 9.19 2026-12-19：TinyMT 随机源、复数高精度、lsq/spline 选项与 3D 曲面（_p45.py）
+
+#### 9.19.1 随机数统一与修复
+- 根因：ESP32 构建也定义了 TICE，旧 `global.h`/`kglobal.cc` 因而走 legacy libc `std::rand` 分支；`kmoyal.cc` 又有直接 `rand()`，同一种子下分布与 `rand()` 不一致，且 `shuffle`/`rand_k_n` 的 `giac_rand()/double(rand_max2)` 在极值处可得到索引 n（越界）。
+- `_p45` 把条件改为仅非 ESP32 的 FXCG/TICE 使用旧分支；ESP32/主机统一 per-context TinyMT32（复制上游 `giac-port/tinymt32.cc`，加入固件 CMake 与主机 glob）。ESP32 首次取随机数或调用无参 `srand()` 时用 `esp_fill_random` 熵播种（主机用时间/时钟混合）；显式 `srand(12345)` 后完全可复现。
+- 新接口：`srand(seed)`、`srand(8-int state)`、无参 `srand()`（返回种子）、`randseed()`、`randstate()`；`randstate()=[seed,status0..3,mat1,mat2,tmat]`。`rand(100)`、`shuffle`、`rand_k_n` 使用 `giac_rand_below` 拒绝采样消除模偏差；`rand()`/`rand(range)` 用 `giac_rand_uniform()`；`rand_max2` 固定 2147483647。
+- `sample(v,n)` 改为无放回；`sample(v,n,replace_bool)` 可指定有放回；`sample(v,n,weights[,replace_bool])` 为加权抽样（权重需有限非负且和>0）。新增 `randperm(n)`（返回 0..n-1 的排列）和向量 `randperm(v)`。现有 Poisson/几何/卡方/t/F 等分布此前已在 `kmoyal.cc`，本轮未重复添加。TinyMT 适合模拟/教学，不是密码学安全 RNG。
+- 固定种子真机向量：`srand(12345)`→`rand(100)` 三次 `80,84,36`，`randperm(6)`→`[1,4,3,5,0,2]`，`sample([1,2,3,4,5],3,false)`→`[3,1,2]`，`sample([1,2,3],6,[1,2,3],true)`→`[3,2,3,3,3,1]`，随后 `rand()`→`0.304905`；`srand(rndst)` 可恢复先前 `randstate()`。`verify_khicas.py` 新增 16 个随机数用例（类别 16/16）。
+
+#### 9.19.2 复数高精度与 lsq/spline 可用性
+- `giac-port/khighprec.cc` 增加复数 HP（15–120 位定点）：复数加减乘除、倒数、模、`exp/ln/sqrt`、`sin/cos`、双曲函数、`asin/acos/atan`、整数/有理幂及 `LambertW` 主支 Halley；`LambertW(-1/2)` 的主支从 `ln(-z)+i*pi` 起算，真机 `evalf(LambertW(-1/2),20)`→`-0.79402363234468936796+0.77011175051037910968*i`。`_FRAC` 复数递归与 `make_complex_gen` 修复负虚部打印（如 `evalf(3-2*i,20)`→`3-2*i`）。限制：仅精确整数/有理/`i` 输入保证满精度，`_DOUBLE_` 字面量保持 double；LambertW 复数下支未走 HP。`verify` 高精度类别增至 17/17。
+- `lsq`（`giac-port/klsq.cc`）：保留三参数形式，新增可选 `weights=[...]`/标量、`fixed=[1-based indices 或变量名]`、`tol`/`ftol`/`xtol`/`gtol`、`maxfev`/`maxiter`、`info=1`/`diagnostics=1`；默认仍返回解向量，`info=1` 返回 `[solution,[info,nfev,rms,maxres]]`。主机示例：Rosenbrock 固定第 2 维 `[-1.41119,2.0]`；加权 `[3.58824,0.803922]`；诊断 `[1,7,0.235702,0.333333]`。线性/约束形式仍委托上游 `_LSQ`。
+- `spline`（`giac-port/kmisc.cc`）：端点纳入插值区间，`spline([0,1,2],[1,3,0],0,3)`→1、`...2,3`→0；新增末尾 flag（末参数 1）或 `extrapolate=1` 开启区间外外推（`-1,3` 无 flag→`undef`，有 flag `-1,3,1`→`-1`；列表 `spline([0,1,2],[1,3,0],[0,1,2,3],3,1)`→`[1,3,0,-3]`）。
+
+#### 9.19.3 3D 曲面绘图
+- 词法/注册新增 `plot3d`（`giac-port/kplot3d.cc`/`.h`）。语法 `plot3d(f,x=a..b,y=c..d[,z=zmin..zmax][,grid=N|nx=N|ny=N])`；默认 x,y∈[-3,3]，默认网格 21×21，上限 nx≤121、ny≤81；网格点双精度求值，自动 z 留白 6%，有效点至少 4 个。生成惰性 marker `["__plot3d__",nx,ny,xmin,xmax,ymin,ymax,zmin,zmax,z0..]`（`wrap=[data,0]`），由 `displaygraph3d` 拦截渲染。
+- `giac-port/kdisplay.cc` 的 `displaygraph3d`：自定义高度场软件渲染器（非 gnuplot/OpenGL），正交投影、画家排序三角面片、蓝→青→橙光照渐变、可选线框、包围盒与 X/Y/Z 彩色轴；HUD 显示 `3D yaw %+d pitch %+d zoom %d%%` 与 `surface+wire`/`surface`。清除区域 y=18..219，避让 20 px 底部状态/主题栏；渲染使用堆上临时向量，不改变内部任务栈。
+- 控件：方向键旋转（yaw ±0.14 rad，pitch ±0.10 rad，clamp ±1.35）；F1 切换线框；F2/+ /PgUp 放大 1.15×，F3/-/PgDn 缩小；F4/VARS/OPTN 切换坐标轴；F5/* 重置；QUIT/EXIT/AC/MENU 退出；退出时抓取缩略图并恢复 clip 区。主题底栏通过 `os_draw_string_small(0,C58,COLOR_BLACK,COLOR_SELECTED,"Wire|Zoom +|Zoom -|Axes|Reset",false)` 调用；`C58=214`，hook 只在 `y==C58 && bg==COLOR_SELECTED` 触发（初版误用 y=58，底栏仍显示旧标签，改为 C58 后修复）。
+- 真机截图 `logs/verify/ui_plot3d_initial.png`（25692 彩色曲面像素、底栏主题更新）、`ui_plot3d_rotated.png`、`ui_plot3d_wire.png`、`ui_plot3d_zoom_in.png`、`ui_plot3d_zoom_out.png`、`ui_plot3d_axes_off.png`、`ui_plot3d_reset.png`（与初始完全相同）、`ui_plot3d_exit.png`（返回 CAS，`2+2`→4）。限制：仅显式高度场，不支持隐式曲面/参数曲面/等值线/裁剪/导出。
+
+#### 9.19.4 构建、主机与实机验证
+- `firmware/components/khicas/CMakeLists.txt` 加入 `tinymt32.cc` 与 `kplot3d.cc`；ESP-IDF v6.1.1 构建成功：`calc.bin` **0x3bee50（3,927,632 B，约 3.93 MB）**，5 MiB OTA 槽余量 `0x1411b0`（1,315,248 B，约 25%），COM3 烧写哈希校验通过。
+- `tools/test_giac_host.py` **205/205** 通过（新增复数高精度、spline、lsq 选项、plot3d marker 结构、TinyMT 状态保存/恢复等；主机测试早于最终 C58 标签修正，C58 属板端 UI，不影响数值测试）。
+- `tools/verify_khicas.py --port COM3`：**247/247，359.8 s**（A CAS 210 + B UI 18 + M 数学输入 5 + S Studio 8 + C 上位机 6；`--all` 时加 D AnySearch 为 248 项）。A 组新增 8 条复数高精度 + 16 条随机数，并加入 spline/lsq 选项；B 组新增 2 条 3D（渲染/底栏、旋转/线框/缩放/重置/退出）。B 组单独回归 **18/18，85.6 s**；完整日志/截图已更新 `logs/verify_report.json` 与 `logs/verify/ui_plot3d_*.png`。
+- `tools/bench_khicas.py --port COM3 --out logs/bench_khicas.json`：**30/30**；`2+2` 18.0 ms、`evalf(pi)` 21.2 ms、`evalf(sin(1))` 24.0 ms、`gcd` 14.2 ms、`isprime` 60.2 ms、`expand((x+1)^30)` 79.9 ms、`expand((x+1)^50)` 105.2 ms、`integrate(sqrt(1-x^2),x,-1,1)` 215.1 ms、截屏 0.198–0.215 s（波动约 ±5–10 ms）。
+- 关键词法表重建为 **757 命令**（500 kept + 257 added；新增 randperm/randseed/randstate/plot3d，并纠正 `sample` 在完整词法表的 turtle 误分类）；`patches/_p25.py` 已含合成项。
+
+#### 9.19.5 补丁与文档
+- `patches/_p45.py` 以 post-_p44（干净 HEAD 重放 _p39→_p44）为基线生成；包含 `giac-port/tinymt32.cc`、`kplot3d.h`、`kplot3d.cc`、修改的 `global.h`、`kglobal.cc`、`kprog.cc`、`kmoyal.cc`、`kti89.cc`、`kvecteur.cc`、`static_extern.h`、`static_lexer*.h`、`khighprec.cc`、`gen.h`、`kgen.cc`、`klsq.cc`、`kmisc.cc`、`kdisplay.h`、`kdisplay.cc`、`patches/_p25.py`、`firmware/components/khicas/CMakeLists.txt`、`tools/test_giac_host.py`、`tools/verify_khicas.py` 与文档。重放顺序 _p39→_p40→_p41→_p42→_p43→_p44→_p45。
+- 已更新 `AGENTS.md`（当前计数/镜像/基准、§3.4 第 33 条、§4 限制与 §5 历史基线）、`教程.md`、`docs/README.md` 与本审计；`logs/bench_khicas.json`、`logs/verify_report.json` 为最终实测。
+

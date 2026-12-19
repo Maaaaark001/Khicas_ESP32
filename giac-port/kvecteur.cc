@@ -4267,7 +4267,7 @@ namespace giac {
 	  current *= lambda/(k+1);
 	}
 	for (int i=0;i<n;++i){
-	  res.push_back(dichotomy(tableau,double(giac_rand(contextptr))/rand_max2));
+	  res.push_back(dichotomy(tableau,giac_rand_uniform(contextptr)));
 	}
 	return;
       }
@@ -4457,13 +4457,13 @@ namespace giac {
 	  current *= p*(Nv-k)/(k+1)/(1-p); 
 	}
 	for (int i=0;i<n;++i){
-	  res.push_back(dichotomy(tableau,double(giac_rand(contextptr))/rand_max2));
+	  res.push_back(dichotomy(tableau,giac_rand_uniform(contextptr)));
 	}
 	return;
       }
       if (Nv>1000){
 	for (int i=0;i<n;++i)
-	  res.push_back(binomial_icdf(Nv,p,double(giac_rand(contextptr))/rand_max2,contextptr));
+	  res.push_back(binomial_icdf(Nv,p,giac_rand_uniform(contextptr),contextptr));
       }
       else {
 	p *= rand_max2;

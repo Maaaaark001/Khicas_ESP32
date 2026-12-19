@@ -2894,6 +2894,149 @@ static define_unary_function_eval (__set_language,&_scatterplot,_set_language_s)
   static define_unary_function_eval (__linspace,&_linspace,_linspace_s);
   define_unary_function_ptr5( at_linspace ,alias_at_linspace,&__linspace,0,true);
 #endif
+  gen _Li(const gen & args,GIAC_CONTEXT){
+    if (args.type==_STRNG && args.subtype==-1) return args;
+    return _Ei(ln(args,contextptr),contextptr);
+  }
+  static const char _Li_s []="Li";
+  static define_unary_function_eval (__Li,&_Li,_Li_s);
+  define_unary_function_ptr5( at_Li ,alias_at_Li,&__Li,0,true);
+
+  gen _spline(const gen & g,GIAC_CONTEXT){
+    if ( g.type==_STRNG && g.subtype==-1) return  g;
+    if (g.type!=_VECT || g._VECTptr->size()<2)
+      return gensizeerr(contextptr);
+    vecteur w(*g._VECTptr);
+    bool pcw=false; // addition by L.Marohnić for piecewise output
+    bool extrapolate=false;
+    if (w.back()==at_piecewise) {
+      pcw=true;
+      w.pop_back();
+    }
+    // _p45 usability: optional trailing extrapolation flag (1=true), either
+    // a plain integer or extrapolate=1.  Piecewise output keeps its marker.
+    if (w.size()>4){
+      const gen & last=w.back();
+      if (last.type==_INT_){ extrapolate=last.val!=0; w.pop_back(); }
+      else if (last.is_symb_of_sommet(at_equal)){
+        const gen & lf=last._SYMBptr->feuille;
+        if (lf.type==_VECT && lf._VECTptr && lf._VECTptr->size()==2 &&
+            lf._VECTptr->front().type==_IDNT && strcmp(lf._VECTptr->front()._IDNTptr->id_name,"extrapolate")==0){
+          extrapolate=!is_zero(lf._VECTptr->back(),contextptr); w.pop_back();
+        }
+      }
+    }
+    if (w.size()<3)
+      w.push_back(vx_var());
+    if (w.size()<4)
+      w.push_back(3);
+    gen X(w[0]), Y(w[1]), xvar(w[2]), dg(w[3]);
+    if (dg.type!=_INT_ || dg.val<1 || X.type!=_VECT || Y.type!=_VECT)
+      return gentypeerr(contextptr);
+    vecteur &x=*X._VECTptr;
+    vecteur &y=*Y._VECTptr;
+    int n=int(x.size())-1;
+    if (n<1 || y.size()!=unsigned(n+1))
+      return gendimerr(contextptr);
+    int d(dg.val);
+    // create n unknowns, the values of the highest derivative coeff
+    // at x0, ..., xn-1
+    // and (d-1)/2 unknowns, the values of diff(spline,x$k) for k=1 to (d-1)/2
+    vecteur z(n),f((d-1)/2),pol;
+    for (int i=0;i<n;++i){
+      z[i]=identificateur(" z"+print_INT_(i));
+    }
+    for (int i=0;i<(d-1)/2;++i){
+      f[i]=identificateur(" f"+print_INT_(i));
+    }
+    // create vector of linear equations to solve for
+    vecteur lineq;
+    // create initial taylor polynomial form of the poly
+    vecteur v(d+1);
+    v[0]=z[0]; // z[0]*(x-x0)^d + f_(d-1)/2 * (x-x0)^{(d-1)/2} + ...+f_0*(x-x_0) + y0
+    for (int i=1;i<=(d-1)/2;++i)
+      v[d-i]=f[i-1];
+    v[d]=y[0]; // all conditions at x0 are solved
+    pol.push_back(v);
+    for (int i=0;i<n;++i){   
+      // move from xi to xi+1
+      v=*ratnormal(taylor(v,x[i+1]-x[i]),contextptr)._VECTptr;
+      lineq.push_back(v[d]-y[i+1]);
+      // new v changes by the first coeff of v only
+      v[0]=(i==n-1)?0:z[i+1];
+      pol.push_back(v);
+    }
+    // add conditions at x[n]
+    for (int i=1;i<=(d-1)/2;++i){
+      lineq.push_back(v[i]);
+    }
+    vecteur inconnu(mergevecteur(z,f));
+    vecteur zf=linsolve(lineq,inconnu,contextptr);
+    if (is_undef(zf)) return zf;
+    pol.pop_back();
+    pol=*ratnormal(subst(pol,inconnu,zf,false,contextptr),contextptr)._VECTptr;
+    // changes by L.Marohnić: different output options
+    if (xvar.type==_IDNT) { 
+      for (int i=0;i<n;++i){
+        if (pol[i].type==_VECT)
+          pol[i]=symb_horner(*pol[i]._VECTptr,xvar-x[i]);
+      }
+      if (pcw) { // return piecewise expression
+        vecteur pargs;
+        for (int i=1;i<=n;++i) {
+          pargs.push_back(i==1?symb_and(symb_superieur_egal(xvar,x[0]),symb_inferieur_strict(xvar,x[1]))
+                              :(i==n?symb_inferieur_egal(xvar,x[i]):symb_inferieur_strict(xvar,x[i])));
+          pargs.push_back(pol[i-1]);
+        }
+        return _piecewise(pargs,contextptr);
+      }
+      return pol; // return the list of spline pieces (the default)
+    }
+    if (xvar.type==_VECT) { // compute spline values for a list of points
+      vecteur res;
+      res.reserve(xvar._VECTptr->size());
+      const_iterateur it=xvar._VECTptr->begin(),itend=xvar._VECTptr->end();
+      for (;it!=itend;++it) {
+        int piece=-1;
+        for (int i=0;i<n;++i) {
+          bool lo = is_greater(*it,x[i],contextptr) || is_zero(*it-x[i],contextptr);
+          bool hi = is_greater(x[i+1],*it,contextptr) || is_zero(x[i+1]-*it,contextptr);
+          if (lo && hi) { piece=i; break; }
+        }
+        if (piece<0 && extrapolate){
+          if (is_greater(x[0],*it,contextptr)) piece=0;
+          else if (is_greater(*it,x[n],contextptr)) piece=n-1;
+        }
+        if (piece<0) res.push_back(undef);
+        else res.push_back(pol[piece].type==_VECT?symb_horner(*pol[piece]._VECTptr,*it-x[piece]):pol[piece]);
+      }
+      return ratnormal(res,contextptr);
+    }
+    // compute the spline value at a point xvar
+    for (int i=0;i<n;++i){
+      bool lo = is_greater(xvar,x[i],contextptr) || is_zero(xvar-x[i],contextptr);
+      bool hi = is_greater(x[i+1],xvar,contextptr) || is_zero(x[i+1]-xvar,contextptr);
+      if (!lo || !hi) continue;
+      if (pol[i].type==_VECT)
+        pol[i]=symb_horner(*pol[i]._VECTptr,xvar-x[i]);
+      return ratnormal(pol[i],contextptr);
+    }
+    if (extrapolate){
+      if (is_greater(x[0],xvar,contextptr)){
+        if (pol[0].type==_VECT) pol[0]=symb_horner(*pol[0]._VECTptr,xvar-x[0]);
+        return ratnormal(pol[0],contextptr);
+      }
+      if (is_greater(xvar,x[n],contextptr)){
+        if (pol[n-1].type==_VECT) pol[n-1]=symb_horner(*pol[n-1]._VECTptr,xvar-x[n-1]);
+        return ratnormal(pol[n-1],contextptr);
+      }
+    }
+    return undef;
+  }
+  static const char _spline_s []="spline";
+static define_unary_function_eval (__spline,&_spline,_spline_s);
+  define_unary_function_ptr5( at_spline ,alias_at_spline,&__spline,0,true);
+
   gen _atan2(const gen & args,GIAC_CONTEXT){
     if (args.type!=_VECT)
       return gensizeerr(contextptr);
