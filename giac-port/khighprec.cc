@@ -278,6 +278,43 @@ static HP hp_asin(HPContext & c,const HP & x){
   return hp_atan(c,hp_div(c,x,hp_sqrt(c,hp_sub(one,hp_mul(c,x,x)))));
 }
 
+static HP hp_erf_series(HPContext & c,const HP & x){
+  HP x2=hp_mul(c,x,x), term=x, sum=x;
+  for (int n=1;n<20000;++n){
+    term=hp_neg(hp_div_int(hp_mul(c,term,x2),n));
+    if (hp_zero(term)) break;
+    HP add=hp_div_int(term,2*n+1);
+    if (hp_zero(add)) break;
+    sum=hp_add(sum,add);
+  }
+  HP inv=hp_div(c,hp_from_int(c,2),hp_sqrt(c,hp_pi(c)));
+  return hp_mul(c,sum,inv);
+}
+static HP hp_erfc_cf(HPContext & c,const HP & x){
+  /* Laplace continued fraction for erfc(x)/exp(-x^2), x>0. */
+  int N=4*c.S+100;
+  HP f=x;
+  for (int k=N;k>=1;--k){
+    HP num=hp_from_int(c,k); num=hp_div_int(num,2);
+    f=hp_add(x,hp_div(c,num,f));
+  }
+  HP ex=hp_exp(c,hp_neg(hp_mul(c,x,x)));
+  HP den=hp_mul(c,hp_sqrt(c,hp_pi(c)),f);
+  return hp_div(c,ex,den);
+}
+static HP hp_erf(HPContext & c,const HP & x){
+  if (hp_zero(x)) return x;
+  if (hp_sign(x)<0) return hp_neg(hp_erf(c,hp_neg(x)));
+  if (hp_to_double(c,x)<=2.5) return hp_erf_series(c,x);
+  return hp_sub(hp_from_int(c,1),hp_erfc_cf(c,x));
+}
+static HP hp_erfc(HPContext & c,const HP & x){
+  if (hp_zero(x)) return hp_from_int(c,1);
+  if (hp_sign(x)<0) return hp_sub(hp_from_int(c,2),hp_erf(c,hp_neg(x)));
+  if (hp_to_double(c,x)<2.5) return hp_sub(hp_from_int(c,1),hp_erf_series(c,x));
+  return hp_erfc_cf(c,x);
+}
+
 static bool hp_lambertw(HPContext & c,const HP & x,int n,HP & out){
   HP one=hp_from_int(c,1), zero=hp_from_int(c,0), two=hp_from_int(c,2);
   HP e=hp_exp(c,one);
@@ -620,6 +657,12 @@ static bool hpc_from_gen(HPContext & c,const gen & g,HPC & out){
     return hpc_lambertw(c,z,n,out);
   }
   const gen & a=(f.type==_VECT && f._VECTptr && f._VECTptr->size()==1)?f._VECTptr->front():f;
+  if (s==at_erf || s==at_erfc){
+    const gen & a=(f.type==_VECT && f._VECTptr && f._VECTptr->size()==1)?f._VECTptr->front():f;
+    HP rx;
+    if (!hp_from_gen(c,a,rx)) return false;   /* complex erf is not handled here */
+    out=HPC((s==at_erf)?hp_erf(c,rx):hp_erfc(c,rx)); return true;
+  }
   HPC z; if (!hpc_from_gen(c,a,z)) return false;
   if (s==at_sqrt){ return hpc_sqrt(c,z,out); }
   if (s==at_exp){ out=hpc_exp(c,z); return true; }

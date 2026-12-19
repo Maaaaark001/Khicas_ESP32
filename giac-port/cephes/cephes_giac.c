@@ -94,6 +94,73 @@ double cephes_giac_bessel_k(int n, double x) {
     return kk;
 }
 
+/* Real-order (non-integer included) Bessel functions.  For non-integer
+   order the real branch is defined for positive x; negative x would require
+   the complex principal branch and returns NaN here instead of a wrong real. */
+static int cephes_nu_integer(double nu, int *n) {
+    double r = round(nu);
+    if (fabs(nu - r) < 1.0e-11 && fabs(r) < 1000000.0) { *n = (int)r; return 1; }
+    return 0;
+}
+double cephes_giac_bessel_j_nu(double nu, double x) {
+    int n;
+    if (cephes_nu_integer(nu, &n)) return cephes_giac_bessel_j(n, x);
+    if (x < 0.0) return NAN;
+    return cephes_jv(nu, x);
+}
+double cephes_giac_bessel_y_nu(double nu, double x) {
+    int n;
+    if (cephes_nu_integer(nu, &n)) return cephes_giac_bessel_y(n, x);
+    if (x <= 0.0) return NAN;
+    double st = sin(PI * nu), ct = cos(PI * nu);
+    if (fabs(st) < 1.0e-12) return cephes_giac_bessel_y((int)round(nu), x);
+    return (cephes_jv(nu, x) * ct - cephes_jv(-nu, x)) / st;
+}
+static double cephes_kg_integrand(double nu, double x, double t) {
+    /* 0.5*(exp(-x cosh t + nu t) + exp(-x cosh t - nu t)): avoids overflow of cosh(nu t). */
+    double base = -x * cosh(t);
+    return 0.5 * (exp(base + nu * t) + exp(base - nu * t));
+}
+static double cephes_kg_simpson(double nu, double x, double a, double b, double fa, double fm, double fb, double whole, double eps, int depth) {
+    double m = 0.5 * (a + b), lm = 0.5 * (a + m), rm = 0.5 * (m + b);
+    double flm = cephes_kg_integrand(nu, x, lm), frm = cephes_kg_integrand(nu, x, rm);
+    double left = (m - a) / 6.0 * (fa + 4.0 * flm + fm);
+    double right = (b - m) / 6.0 * (fm + 4.0 * frm + fb);
+    double sum = left + right;
+    if (depth <= 0 || fabs(sum - whole) <= 15.0 * eps)
+        return sum + (sum - whole) / 15.0;
+    return cephes_kg_simpson(nu, x, a, m, fa, flm, fm, left, eps * 0.5, depth - 1)
+         + cephes_kg_simpson(nu, x, m, b, fm, frm, fb, right, eps * 0.5, depth - 1);
+}
+static double cephes_kg_quad(double nu, double x) {
+    /* K_nu(x) = integral_0^inf exp(-x cosh t) cosh(nu t) dt, x>0. */
+    double T = 1.0;
+    while (T < 24.0 && x * cosh(T) < 50.0 + fabs(nu) * T) T += 0.5;
+    double fa = cephes_kg_integrand(nu, x, 0.0), fb = cephes_kg_integrand(nu, x, T);
+    double fm = cephes_kg_integrand(nu, x, 0.5 * T);
+    double whole = T / 6.0 * (fa + 4.0 * fm + fb);
+    double scale = fabs(whole) + 1.0e-300;
+    return cephes_kg_simpson(nu, x, 0.0, T, fa, fm, fb, whole, scale * 2.0e-13, 22);
+}
+double cephes_giac_bessel_i_nu(double nu, double x) {
+    int n;
+    if (cephes_nu_integer(nu, &n)) return cephes_giac_bessel_i(n, x);
+    if (x < 0.0) return NAN;
+    if (nu < 0.0) {
+        /* I_{-mu}(x) = I_mu(x) + (2/pi) sin(pi mu) K_mu(x), mu>0.
+           Avoids Cephes iv()'s hypergeometric singularities at negative orders. */
+        double mu = -nu;
+        return cephes_iv(mu, x) + (2.0 / PI) * sin(PI * mu) * cephes_kg_quad(mu, x);
+    }
+    return cephes_iv(nu, x);
+}
+double cephes_giac_bessel_k_nu(double nu, double x) {
+    int n;
+    if (cephes_nu_integer(nu, &n)) return cephes_giac_bessel_k(n, x);
+    if (x <= 0.0) return NAN;
+    return cephes_kg_quad(fabs(nu), x);
+}
+
 /* ---- Cephes misc: Fresnel, Si/Ci, Shi/Chi, Ei, En, Dawson, polylog ---- */
 extern int fresnl(double, double *, double *);
 extern int sici(double, double *, double *);

@@ -1,6 +1,9 @@
 # Upstream giac 2.1.0 distribution (reference only, not built; ~435 MB)
 /giac-2.1.0/
 
+# Graphest Rust/GrafEQ reference only (not built; C++ subset lives under firmware/components/ce_ui)
+/Graphest/
+
 # ESP-IDF / build output
 /firmware/build/
 /build/

@@ -140,6 +140,14 @@ def bottom_bar_ok(im):
     return ok, "bg=%s accent=%s white=%d pink=%d" % (bg, accent, white, pink)
 
 
+def ink_pixels(im, box=(2, 24, 318, 218), threshold=100):
+    """Count dark curve/arrow pixels in the KhiCAS 2D graph viewport."""
+    if im is None:
+        return 0
+    h = im.convert("L").crop(box).histogram()
+    return sum(h[:threshold])
+
+
 def eval_parts(link, parts, timeout=15):
     """Type a mix of text and @key tokens, then evaluate (2D-aware)."""
     link.drain(0.08)
@@ -378,6 +386,38 @@ CAS_CASES = [
     ("随机数", "sample 无放回", "sample([1,2,3,4,5],3,false)", "[3, 1, 2]"),
     ("随机数", "sample 加权有放回", "sample([1,2,3],6,[1,2,3],true)", "[3, 2, 3, 3, 3, 1]"),
     ("随机数", "固定种子 rand() 浮点", "rand()", "0.304905"),
+    # _p47: Jacobi/Gegenbauer, logistic/lognormal distributions, real-order Bessel, high-precision erf/erfc
+    ("正交多项式", "JacobiP P0", "JacobiP(0,0,0,x)", "1"),
+    ("正交多项式", "JacobiP P1", "JacobiP(1,0,0,x)", "x"),
+    ("正交多项式", "JacobiP P2 Legendre", "JacobiP(2,0,0,x)", "3/2*x^2-1/2"),
+    ("正交多项式", "JacobiP 一般参数展开", "JacobiP(3,1,2,x)", "21/2*x^3-7/2*x^2-7/2*x+1/2"),
+    ("正交多项式", "JacobiP 数值", "evalf(JacobiP(3,1,2,0.5))", "-0.8125"),
+    ("正交多项式", "Gegenbauer C2^1", "Gegenbauer(2,1,x)", "4*x^2-1"),
+    ("正交多项式", "Gegenbauer C3^2", "Gegenbauer(3,2,x)", "32*x^3-12*x"),
+    ("正交多项式", "Gegenbauer 数值", "evalf(Gegenbauer(3,2,0.5))", "-2.0"),
+    ("概率分布", "logisticd 密度", "evalf(logisticd(0))", "0.25"),
+    ("概率分布", "logisticd 位置尺度", "evalf(logisticd(0,2,3))", "0.0747191"),
+    ("概率分布", "logisticd_cdf", "evalf(logisticd_cdf(0))", "0.5"),
+    ("概率分布", "logisticd_icdf", "evalf(logisticd_icdf(0.75))", "1.09861"),
+    ("概率分布", "lognormald 密度", "evalf(lognormald(1))", "0.398942"),
+    ("概率分布", "lognormald 参数", "evalf(lognormald(2,0.5,0.7))", "0.274315"),
+    ("概率分布", "lognormald_cdf", "evalf(lognormald_cdf(2,0.5,0.7))", "0.608697"),
+    ("概率分布", "lognormald_icdf", "evalf(lognormald_icdf(0.9))", "3.60222"),
+    ("特殊函数", "BesselJ(0.5,1)", "evalf(BesselJ(0.5,1))", "0.671397"),
+    ("特殊函数", "BesselJ(1.5,2)", "evalf(BesselJ(1.5,2))", "0.491294"),
+    ("特殊函数", "BesselJ(-0.5,1)", "evalf(BesselJ(-0.5,1))", "0.431099"),
+    ("特殊函数", "BesselY(0.5,1)", "evalf(BesselY(0.5,1))", "-0.431099"),
+    ("特殊函数", "BesselY(1.5,2)", "evalf(BesselY(1.5,2))", "-0.395623"),
+    ("特殊函数", "BesselI(0.5,1)", "evalf(BesselI(0.5,1))", "0.937675"),
+    ("特殊函数", "BesselI(-0.5,1)", "evalf(BesselI(-0.5,1))", "1.2312"),
+    ("特殊函数", "BesselK(0.5,1)", "evalf(BesselK(0.5,1))", "0.461069"),
+    ("特殊函数", "BesselK(1.5,1)", "evalf(BesselK(1.5,1))", "0.922137"),
+    ("特殊函数", "BesselK(2.5,2)", "evalf(BesselK(2.5,2))", "0.389798"),
+    ("高精度", "erf(1) 20位", "evalf(erf(1),20)", "0.84270079294971486934"),
+    ("高精度", "erf(2) 20位", "evalf(erf(2),20)", "0.99532226501895273416"),
+    ("高精度", "erfc(1) 20位", "evalf(erfc(1),20)", "0.15729920705028513066"),
+    ("高精度", "erfc(3) 20位", "evalf(erfc(3),20)", "0.000022090496998585441373"),
+    ("高精度", "erfc(-1) 20位", "evalf(erfc(-1),20)", "1.8427007929497148693"),
 ]
 
 
@@ -689,6 +729,39 @@ def run_ui_tests(link):
            (cpix, cbar, dcrot, dcthin, dcreset, ac.get("result")))
 
     fresh_session(link, "VTEST")
+    rcf = link.eval("plotcontour3d(sin(x)*cos(y),x=-3..3,y=-3..3,levels=8,fill=1,grid=31)", timeout=35)
+    time.sleep(1.0)
+    cf0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotcontour3d_filled.png"))
+    cfpix = _surface_pixels(cf0)
+    cbar = _bar_theme_ok(cf0)
+    cf_bar_col = cf_box_white = cf_left_dark = cf_bot_dark = 0
+    if cf0 is not None:
+        barcols = cf0.crop((303, 42, 317, 178)).getcolors(10000) or []
+        cf_bar_col = sum(n for n, c in barcols if max(c) - min(c) > 30)
+        boxcols = cf0.crop((266, 32, 320, 192)).getcolors(10000) or []
+        cf_box_white = sum(n for n, c in boxcols if min(c) > 230)
+        cf_left_dark = sum(cf0.crop((0, 30, 110, 220)).convert("L").histogram()[:80])
+        cf_bot_dark = sum(cf0.crop((90, 190, 320, 220)).convert("L").histogram()[:80])
+    link.send_key("f1"); time.sleep(0.8)
+    cf1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotcontour3d_filled_wire.png"))
+    cfwire = diff_pixels(cf0, cf1) if (cf0 is not None and cf1 is not None) else 0
+    link.send_key("right"); time.sleep(0.8)
+    cf2, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotcontour3d_filled_rotated.png"))
+    cfrot = diff_pixels(cf1, cf2) if (cf1 is not None and cf2 is not None) else 0
+    link.send_key("f5"); time.sleep(0.9)
+    cf3, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotcontour3d_filled_reset.png"))
+    # Exclude the top 20 px status bar: its clock can tick over between two captures.
+    cfreset = diff_pixels(cf0, cf3, box=(0, 20, 320, 240)) if (cf0 is not None and cf3 is not None) else 99999
+    link.send_key("exit"); time.sleep(0.8); link.drain(0.2)
+    acf = link.eval("2+2", timeout=10)
+    record("界面", "3D 填色等高线/色标/刻度与线框切换",
+           rcf.get("result") is not None and cfpix > 8000 and cbar and cf_bar_col > 600
+           and cf_box_white > 3000 and cf_left_dark > 300 and cf_bot_dark > 80
+           and cfwire > 500 and cfrot > 1000 and cfreset == 0 and acf.get("result") == "4",
+           "彩色px=%d 色标彩色px=%d 色标白框px=%d 左/下刻度墨迹=%d/%d 线框diff=%d 旋转diff=%d 重置diff=%d 退出=%s" %
+           (cfpix, cf_bar_col, cf_box_white, cf_left_dark, cf_bot_dark, cfwire, cfrot, cfreset, acf.get("result")))
+
+    fresh_session(link, "VTEST")
     re3 = link.eval("plot3d(sin(x)*cos(y),x=-3..3,y=-3..3,grid=17)", timeout=25)
     time.sleep(0.9)
     e0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot3d_export_before.png"))
@@ -710,6 +783,67 @@ def run_ui_tests(link):
            and ae.get("result") == "4" and ef is not None,
            "提示区diff=%d 底栏保持=%s 退出后2+2=%s Studio列表截图=%s" %
            (dtoast, ebar, ae.get("result"), ef is not None))
+
+    # ---- 3d. p47：2D 参数/极坐标、ODE 方向场/解曲线与 STO> 导出 ----
+    fresh_session(link, "VTEST")
+    base2d, _ = link.screenshot()
+    rpa = link.eval("plotparam([cos(t),sin(t)],t=0..6.283)", timeout=20)
+    time.sleep(0.75)
+    p2d, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotparam2d.png"))
+    d2d = diff_pixels(base2d, p2d) if (base2d is not None and p2d is not None) else 0
+    inkpa = ink_pixels(p2d); barpa = _bar_theme_ok(p2d)
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    rpo = link.eval("plotpolar(sin(3*t),t=0..6.283)", timeout=20)
+    time.sleep(0.75)
+    po2d, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotpolar2d.png"))
+    inkpo = ink_pixels(po2d); barpo = _bar_theme_ok(po2d)
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    record("界面", "2D 参数/极坐标绘图(plotparam/plotpolar)",
+           rpa.get("result") is not None and rpo.get("result") is not None and d2d > 800
+           and inkpa > 250 and inkpo > 250 and barpa and barpo,
+           "参数diff=%d 墨迹=%d 极坐标墨迹=%d 底栏=%s/%s" %
+           (d2d, inkpa, inkpo, barpa, barpo))
+
+    fresh_session(link, "VTEST")
+    basef, _ = link.screenshot()
+    rf = link.eval("plotfield(y-x,[x,y])", timeout=20)
+    time.sleep(0.75)
+    fld, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotfield.png"))
+    inkf = ink_pixels(fld); barf = _bar_theme_ok(fld)
+    dfield = diff_pixels(basef, fld) if (basef is not None and fld is not None) else 0
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    ro = link.eval("plotode(y-x,[x,y],[0,1])", timeout=20)
+    time.sleep(0.75)
+    ode, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotode.png"))
+    inko = ink_pixels(ode); baro = _bar_theme_ok(ode)
+    dode = diff_pixels(fld, ode) if (fld is not None and ode is not None) else 0
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    aode = link.eval("2+2", timeout=10)
+    record("界面", "2D 方向场与 ODE 曲线(plotfield/plotode)",
+           rf.get("result") is not None and ro.get("result") is not None and dfield > 500
+           and inkf > 200 and inko > 150 and dode > 150 and barf and baro
+           and aode.get("result") == "4",
+           "方向场diff=%d 墨迹=%d 解曲线墨迹=%d 两图diff=%d 底栏=%s/%s 退出=%s" %
+           (dfield, inkf, inko, dode, barf, baro, aode.get("result")))
+
+    fresh_session(link, "VTEST")
+    rex = link.eval("plot(sin(x))", timeout=20)
+    time.sleep(0.75)
+    ex0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot2d_export_before.png"))
+    link.send_key("sto"); time.sleep(1.2)
+    ex1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot2d_export.png"))
+    dex = diff_pixels(ex0, ex1, box=(0, 220, 320, 240)) if (ex0 is not None and ex1 is not None) else 99999
+    link.send_key("right"); time.sleep(0.4)
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    aex = link.eval("2+2", timeout=10)
+    link.send_key("quit"); time.sleep(1.5); link.drain(0.2)
+    link.send_key("f2"); time.sleep(0.7)
+    exf, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot2d_studio_files.png"))
+    link.send_key("f5"); time.sleep(0.5)
+    record("界面", "2D 绘图 STO> 导出 PNG",
+           rex.get("result") is not None and dex == 0 and aex.get("result") == "4" and exf is not None,
+           "STO后底栏保持=%s 退出2+2=%s Studio列表截图=%s" % (dex == 0, aex.get("result"), exf is not None))
+
 
     # ---- 4. 2D 数学编辑器（2D history 默认开启） ----
     link.reset(2.2); link.dismiss_splash(0.8)
@@ -952,6 +1086,107 @@ def run_studio_tests(link):
     d_cas = diff_pixels(cas_shot, launcher, box=(0, 20, 320, 240)) if (cas_shot and launcher) else 0
     record("Studio", "退出 KhiCAS 返回启动器", back_blue and d_cas > 1000,
            "home_blue=%s, diff_px=%d" % (back_blue, d_cas))
+
+    # ---- 7b. p47：Graphest 高级隐式/不等式绘图 Studio 应用 ----
+    # 退出 KhiCAS 后启动器仍选中 Calculator（首页九宫格索引 0）；上→右→右 选到第 9 项 Graphest。
+    link.send_key("up"); time.sleep(0.12)
+    link.send_key("right"); time.sleep(0.12)
+    link.send_key("right"); time.sleep(0.12)
+    link.send_key("enter"); time.sleep(1.5)
+    gp0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_initial.png"))
+    def _gp_colors(im):
+        if im is None:
+            return 0, 0, 0
+        cs = im.getcolors(maxcolors=100000) or []
+        green = sum(n for n, c in cs if c[1] > c[0] + 25 and c[1] > c[2] + 25)
+        orange = sum(n for n, c in cs if c[0] > c[2] + 80 and 60 < c[1] < 180)
+        white = sum(n for n, c in cs if min(c) > 245)
+        return green, orange, white
+    gp_green0, gp_orange0, gp_white0 = _gp_colors(gp0)
+    dgp_home = diff_pixels(launcher, gp0) if (launcher is not None and gp0 is not None) else 0
+    link.send_key("f1"); time.sleep(0.55)
+    gpe, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_editor.png"))
+    dgp_edit = diff_pixels(gp0, gpe) if (gp0 is not None and gpe is not None) else 0
+    gp_green_e, gp_orange_e, gp_white_e = _gp_colors(gpe)
+    link.send_key("ac"); time.sleep(0.25)
+    link.send_text("x^2+y^2<=1"); time.sleep(0.35)
+    link.send_key("enter"); time.sleep(1.4)
+    gpi, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_inequality.png"))
+    gp_green, gp_orange, gp_white = _gp_colors(gpi)
+    dgp_ineq = diff_pixels(gp0, gpi) if (gp0 is not None and gpi is not None) else 0
+    gp_bar_same = bool(gp0 is not None and gpi is not None
+                       and diff_pixels(gp0, gpi, box=(0, 220, 320, 240)) == 0)
+    record("Studio", "Graphest 隐式/不等式绘图与编辑",
+           gp0 is not None and gp_orange0 > 250 and gp_white0 > 30000 and dgp_home > 1500
+           and gpe is not None and dgp_edit > 1500 and gp_white_e < 35000
+           and gpi is not None and dgp_ineq > 2500 and gp_green > 3000 and gp_orange > 80
+           and gp_bar_same,
+           "初始白/橙=%d/%d diff_home=%d 编辑diff=%d 编辑白=%d 不等式绿/橙=%d/%d 不等式diff=%d 底栏保持=%s" %
+           (gp_white0, gp_orange0, dgp_home, dgp_edit, gp_white_e, gp_green, gp_orange, dgp_ineq, gp_bar_same))
+
+    link.send_key("f4"); time.sleep(1.1)
+    gpp, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_preset.png"))
+    dgp_preset = diff_pixels(gpi, gpp) if (gpi is not None and gpp is not None) else 0
+    link.send_key("f2"); time.sleep(1.1)
+    gpz, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_zoom.png"))
+    dgp_zoom = diff_pixels(gpp, gpz) if (gpp is not None and gpz is not None) else 0
+    link.send_key("sto"); time.sleep(0.55)
+    gpt, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_export_toast.png"))
+    dgp_toast = (diff_pixels(gpz, gpt, box=(40, 100, 280, 150))
+                 if (gpz is not None and gpt is not None) else 0)
+    time.sleep(1.05)
+    link.send_key("right"); time.sleep(0.7)
+    gppan, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_pan.png"))
+    dgp_pan = diff_pixels(gpz, gppan) if (gpz is not None and gppan is not None) else 0
+    link.send_key("f5"); time.sleep(0.7)
+    gph, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_home.png"))
+    # Back in Studio home with Graphest (index 8, bottom-right card) still selected.
+    gp_home_selected = bool(gph is not None and near_color(gph.getpixel((220, 164)), (37, 99, 235)))
+    dgp_exit = diff_pixels(launcher, gph) if (launcher is not None and gph is not None) else 99999
+    link.send_key("f2"); time.sleep(0.7)
+    gpf, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_studio_files.png"))
+    link.send_key("f5"); time.sleep(0.55)
+    record("Studio", "Graphest 预设/缩放/平移/导出/退出",
+           dgp_preset > 1000 and dgp_zoom > 1000 and dgp_toast > 200 and dgp_pan > 300
+           and gp_home_selected and gpf is not None,
+           "预设diff=%d 缩放diff=%d 导出提示diff=%d 平移diff=%d 返回主屏选中Graphest=%s 文件列表=%s" %
+           (dgp_preset, dgp_zoom, dgp_toast, dgp_pan, gp_home_selected, gpf is not None))
+
+    # ---- 7c. p47：Studio 第二页 Data 交互表格 + CSV 保存/清空/重载 ----
+    link.send_key("pgdn"); time.sleep(0.5)
+    dhp, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_studio_data_page.png"))
+    data_selected = bool(dhp is not None and near_color(dhp.getpixel((16, 70)), (37, 99, 235)))
+    link.send_key("enter"); time.sleep(0.7)
+    dt0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_data_initial.png"))
+    dd0 = diff_pixels(dhp, dt0) if (dhp is not None and dt0 is not None) else 0
+    link.send_text("7"); time.sleep(0.2)
+    link.send_key("enter"); time.sleep(0.5)
+    dt1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_data_edited.png"))
+    dded = diff_pixels(dt0, dt1) if (dt0 is not None and dt1 is not None) else 0
+    record("Studio", "Data 数值表格编辑/统计",
+           data_selected and dt0 is not None and dd0 > 1500 and dded > 80,
+           "第二页选中Data=%s 进入diff=%d 编辑diff=%d" % (data_selected, dd0, dded))
+
+    link.send_key("f2"); time.sleep(0.55)
+    dtsv, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_data_saved.png"))
+    dsaved = diff_pixels(dt1, dtsv) if (dt1 is not None and dtsv is not None) else 0
+    link.send_key("f3"); time.sleep(0.55)
+    dtcl, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_data_cleared.png"))
+    dclear = diff_pixels(dtsv, dtcl) if (dtsv is not None and dtcl is not None) else 0
+    link.send_key("f4"); time.sleep(0.6)
+    dtld, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_data_loaded.png"))
+    dload = diff_pixels(dtcl, dtld) if (dtcl is not None and dtld is not None) else 0
+    link.send_key("f5"); time.sleep(0.7)
+    dth, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_data_exit.png"))
+    data_back = bool(dth is not None and near_color(dth.getpixel((16, 70)), (37, 99, 235)))
+    link.send_key("pgup"); time.sleep(0.55)
+    dph, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_studio_home_after.png"))
+    hp_back = bool(dph is not None and near_color(dph.getpixel((16, 70)), (37, 99, 235)))
+    record("Studio", "Data CSV 保存/清空/重载/退出",
+           dtsv is not None and dsaved > 40 and dtcl is not None and dclear > 500
+           and dtld is not None and dload > 500 and data_back and hp_back,
+           "保存提示diff=%d 清空diff=%d 重载diff=%d 退出仍选中Data=%s 首页恢复=%s" %
+           (dsaved, dclear, dload, data_back, hp_back))
 
     # ---- 8. 会话跨重启持久化（退出后立即复位） ----
     link.reset(2.5)

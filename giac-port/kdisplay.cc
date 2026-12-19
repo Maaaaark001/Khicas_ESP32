@@ -1506,6 +1506,15 @@ void displaygraph(const giac::gen & ge,char ** thumb){
       lcdramptr[10]=saveptr[10];
       saveptr += 11;
     }    
+    if (key==KEY_CHAR_STORE){
+#ifdef ESP32_PORT
+      unsigned bytes=0; int rc=ce_screen_export_png("/storage/plot2d.png",&bytes);
+      if (rc>0) statuslinemsg("Saved plot2d.png"); else statuslinemsg("Save failed");
+#else
+      statuslinemsg("Save unavailable");
+#endif
+      continue;
+    }
     if (key==KEY_CTRL_QUIT)
       break;
     if (key==KEY_CTRL_F10)
@@ -5517,6 +5526,12 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     struct Plot3DSeg { int a,b; float depth; float t; };
     static inline float p3_clampf(float v,float lo,float hi){ return v<lo?lo:(v>hi?hi:v); }
     static inline int p3_clampi(int v,int lo,int hi){ return v<lo?lo:(v>hi?hi:v); }
+    static const char * p3_numfmt(char *buf,size_t n,double v){
+      if (std::fabs(v)<1.0e-9) std::snprintf(buf,n,"0");
+      else if (std::fabs(v-std::round(v))<1.0e-9 && std::fabs(v)<1.0e7) std::snprintf(buf,n,"%.0f",v);
+      else std::snprintf(buf,n,"%.3g",v);
+      return buf;
+    }
     static int p3_color(float t,float light){
       t=p3_clampf(t,0.0f,1.0f); light=p3_clampf(light,0.0f,1.0f);
       float r,g,b;
@@ -5532,6 +5547,11 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     static void p3_pixel(int x,int y,int c){
       if (x>=0 && x<LCD_WIDTH_PX && y>=STATUS_AREA_PX && y<STATUS_AREA_PX+KHICAS_PLOT_HEIGHT)
         os_set_pixel(x,y,c);
+    }
+    static void p3_fill(int x0,int y0,int x1,int y1,int c){
+      if (x0<0) x0=0; if (x1>=LCD_WIDTH_PX) x1=LCD_WIDTH_PX-1;
+      if (y0<STATUS_AREA_PX) y0=STATUS_AREA_PX; if (y1>=STATUS_AREA_PX+KHICAS_PLOT_HEIGHT) y1=STATUS_AREA_PX+KHICAS_PLOT_HEIGHT-1;
+      for (int y=y0;y<=y1;++y) for (int x=x0;x<=x1;++x) os_set_pixel(x,y,c);
     }
     static void p3_line(int x0,int y0,int x1,int y1,int c){
       int dx=x1-x0, dy=y1-y0;
@@ -5583,7 +5603,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     faces.reserve(s.faces.size()/3+1);
     segs.reserve(s.segments.size()/2);
     float yaw=-0.62f, pitch=0.52f, zoom=1.0f;
-    bool show_edges=(s.kind==giac::PLOT3D_CONTOUR)?true:(s.kind!=giac::PLOT3D_IMPLICIT);
+    bool show_edges=(s.kind==giac::PLOT3D_CONTOUR)?true:(s.kind!=giac::PLOT3D_IMPLICIT && s.kind!=giac::PLOT3D_FILLED);
     bool show_axes=true;
     char notice[80]; notice[0]=0;
     // Cache the themed softkey labels once; ce_ui's overlay redraws the bar after every flush.
@@ -5596,8 +5616,8 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     for (;;){
       drawRectangle(0,STATUS_AREA_PX,LCD_WIDTH_PX,KHICAS_PLOT_HEIGHT,COLOR_WHITE);
       float cyaw=std::cos(yaw), syaw=std::sin(yaw), cp=std::cos(pitch), sp=std::sin(pitch);
-      float cx=LCD_WIDTH_PX*0.5f, cy=STATUS_AREA_PX+KHICAS_PLOT_HEIGHT*0.5f+2.0f;
-      float scale=KHICAS_PLOT_HEIGHT*0.43f*zoom;
+      float cx=(s.kind==giac::PLOT3D_FILLED)?136.0f:(LCD_WIDTH_PX*0.5f), cy=STATUS_AREA_PX+KHICAS_PLOT_HEIGHT*0.5f+2.0f;
+      float scale=KHICAS_PLOT_HEIGHT*((s.kind==giac::PLOT3D_FILLED)?0.39f:0.43f)*zoom;
       for (int id=0;id<nv;++id){
         float X=s.vx[id], Y=s.vy[id], Z=s.vz[id];
         if (!std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Z)){ px[id]=py[id]=pz[id]=NAN; continue; }
@@ -5634,7 +5654,8 @@ void displaygraph(const giac::gen & ge,char ** thumb){
           Plot3DFace q; q.a=a; q.b=b; q.c=c; q.d=d; q.arity=arity;
           q.depth=(pz[a]+pz[b]+pz[c]+pz[d])*0.25f;
           q.t=0.5f*((s.vz[a]+s.vz[b]+s.vz[c]+s.vz[d])*0.25f+1.0f);
-          q.light=(s.kind==giac::PLOT3D_IMPLICIT?0.55f:0.22f)+(s.kind==giac::PLOT3D_IMPLICIT?0.45f:0.78f)*ndl;
+          if (s.kind==giac::PLOT3D_FILLED){ int band=int(p3_clampf(q.t,0.0f,0.9999f)*s.levels); q.t=(band+0.5f)/float(s.levels); q.light=0.78f+0.22f*ndl; }
+          else q.light=(s.kind==giac::PLOT3D_IMPLICIT?0.55f:0.22f)+(s.kind==giac::PLOT3D_IMPLICIT?0.45f:0.78f)*ndl;
           faces.push_back(q);
         }
         std::sort(faces.begin(),faces.end(),[](const Plot3DFace & a,const Plot3DFace & b){ return a.depth<b.depth; });
@@ -5688,6 +5709,38 @@ void displaygraph(const giac::gen & ge,char ** thumb){
         os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,"y",false);
         proj(-E,-E,E,p[0],p[1]); ly=p3_clampi(int(p[1]),24,206)-STATUS_AREA_PX; lx=p3_clampi(int(p[0])+3,2,LCD_WIDTH_PX-10);
         os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,"z",false);
+        auto ticklab=[&](float X,float Y,float Z,double val,int axis){
+          float tp[2]; proj(X,Y,Z,tp[0],tp[1]); int tx=int(tp[0]), ty=int(tp[1]);
+          if (axis==0) p3_line(tx,ty-2,tx,ty+2,0x0000); else p3_line(tx-2,ty,tx+2,ty,0x0000);
+          char tb[20]; p3_numfmt(tb,sizeof(tb),val);
+          int lx=tx+3, ly=ty+2;
+          if (axis==0){ lx=tx-7; ly=ty+3; }
+          else if (axis==1){ lx=tx+4; ly=ty+2; }
+          else { lx=tx-30; ly=ty-6; }
+          lx=p3_clampi(lx,0,292); ly=p3_clampi(ly,24,204)-STATUS_AREA_PX;
+          os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,tb,false);
+        };
+        for (int k=0;k<3;++k){ float u=-1.0f+float(k);
+          ticklab(u,-1,-1,s.xmin+(s.xmax-s.xmin)*0.5*k,0);
+          if (k>0) ticklab(-1,u,-1,s.ymin+(s.ymax-s.ymin)*0.5*k,1);
+          ticklab(-1,-1,u,s.zmin+(s.zmax-s.zmin)*0.5*k,2);
+        }
+      }
+      if (s.kind==giac::PLOT3D_FILLED){
+        p3_fill(266,32,319,192,COLOR_WHITE);
+        const int bx0=305,bx1=314,by0=44,by1=176;
+        for (int band=0;band<s.levels;++band){
+          int y0=by1-(band+1)*(by1-by0)/s.levels, y1=by1-band*(by1-by0)/s.levels;
+          float t=(band+0.5f)/float(s.levels);
+          p3_fill(bx0,y0,bx1,y1-1,p3_color(t,1.0f));
+        }
+        p3_line(bx0,by0-1,bx1,by0-1,0x0000); p3_line(bx0,by1,bx1,by1,0x0000);
+        p3_line(bx0-1,by0-1,bx0-1,by1,0x0000); p3_line(bx1+1,by0-1,bx1+1,by1,0x0000);
+        char tb[24];
+        p3_numfmt(tb,sizeof(tb),s.zmax); os_draw_string_small(267,by0-2-STATUS_AREA_PX,COLOR_BLACK,COLOR_WHITE,tb,false);
+        p3_numfmt(tb,sizeof(tb),0.5*(s.zmin+s.zmax)); os_draw_string_small(267,(by0+by1)/2-2-STATUS_AREA_PX,COLOR_BLACK,COLOR_WHITE,tb,false);
+        p3_numfmt(tb,sizeof(tb),s.zmin); os_draw_string_small(267,by1-5-STATUS_AREA_PX,COLOR_BLACK,COLOR_WHITE,tb,false);
+        os_draw_string_small(304,32-STATUS_AREA_PX,COLOR_BLACK,COLOR_WHITE,"z",false);
       }
       char hud[96];
       std::snprintf(hud,sizeof(hud),"3D yaw %+d pitch %+d zoom %d%%",int(yaw*57.2958f),int(pitch*57.2958f),int(zoom*100.0f));
@@ -5698,6 +5751,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
         if (s.kind==giac::PLOT3D_HEIGHT) base=show_edges?"surface+wire":"surface";
         else if (s.kind==giac::PLOT3D_PARAM) base=show_edges?"param+wire":"param";
         else if (s.kind==giac::PLOT3D_IMPLICIT) base=show_edges?"implicit+wire":"implicit";
+        else if (s.kind==giac::PLOT3D_FILLED) base=show_edges?"filled bands+wire":"filled bands";
         else base=show_edges?"contour thick":"contour";
         char mode[96]; std::snprintf(mode,sizeof(mode),"%s | STO> PNG",base);
         os_draw_string_small(3,11,COLOR_BLACK,COLOR_WHITE,mode,false);
@@ -5727,7 +5781,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
       else if (key==KEY_CTRL_F2 || key==KEY_CHAR_PLUS || key==KEY_CTRL_PAGEUP) zoom=p3_clampf(zoom*1.15f,0.35f,3.0f);
       else if (key==KEY_CTRL_F3 || key==KEY_CHAR_MINUS || key==KEY_CTRL_PAGEDOWN) zoom=p3_clampf(zoom/1.15f,0.35f,3.0f);
       else if (key==KEY_CTRL_F4 || key==KEY_CTRL_VARS || key==KEY_CTRL_OPTN) show_axes=!show_axes;
-      else if (key==KEY_CTRL_F5 || key==KEY_CHAR_MULT){ yaw=-0.62f; pitch=0.52f; zoom=1.0f; show_axes=true; show_edges=(s.kind==giac::PLOT3D_CONTOUR)?true:(s.kind!=giac::PLOT3D_IMPLICIT); }
+      else if (key==KEY_CTRL_F5 || key==KEY_CHAR_MULT){ yaw=-0.62f; pitch=0.52f; zoom=1.0f; show_axes=true; show_edges=(s.kind==giac::PLOT3D_CONTOUR)?true:(s.kind!=giac::PLOT3D_IMPLICIT && s.kind!=giac::PLOT3D_FILLED); }
     }
     clip_ymin=save_clip;
     if (thumb) *thumb=mi_thumb_capture();

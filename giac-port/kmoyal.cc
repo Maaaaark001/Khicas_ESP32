@@ -42,6 +42,10 @@ extern "C" {
   double cephes_giac_bessel_y(int, double);
   double cephes_giac_bessel_i(int, double);
   double cephes_giac_bessel_k(int, double);
+  double cephes_giac_bessel_j_nu(double, double);
+  double cephes_giac_bessel_y_nu(double, double);
+  double cephes_giac_bessel_i_nu(double, double);
+  double cephes_giac_bessel_k_nu(double, double);
 }
 
 #ifndef NO_NAMESPACE_GIAC
@@ -2456,20 +2460,37 @@ namespace giac {
 
   // kind=0: BesselI, 1: BesselJ, 2: BesselK, 3: BesselY.
   gen Bessel(const gen & g,int kind,GIAC_CONTEXT){
-    int n; gen x,a;
-    if (!find_n_x(g,n,x,a))
-      return gensizeerr(contextptr);
-    gen e=x.evalf(1,contextptr);
-    if (e.type==_DOUBLE_){
-      double d=e._DOUBLE_val;
-      switch (kind){
-      case 0: return gen(cephes_giac_bessel_i(n,d));
-      case 1: return gen(cephes_giac_bessel_j(n,d));
-      case 2: return gen(cephes_giac_bessel_k(n,d));
-      case 3: return gen(cephes_giac_bessel_y(n,d));
-      }
+    gen ordg,xg;
+    if (g.type==_VECT && g._VECTptr && g._VECTptr->size()>=2){
+      ordg=(*g._VECTptr)[0]; xg=(*g._VECTptr)[1];
+    } else {
+      int n=0; gen x,a;
+      if (!find_n_x(g,n,x,a)) return gensizeerr(contextptr);
+      ordg=gen(n); xg=x;
     }
-    gen gn=gen(makevecteur(n,x),_SEQ__VECT);
+    gen oe=evalf_double(ordg,1,contextptr), xe=evalf_double(xg,1,contextptr);
+    if (oe.type==_DOUBLE_ && xe.type==_DOUBLE_){
+      double nu=oe._DOUBLE_val, d=xe._DOUBLE_val, r=0;
+      int n=(int)std::floor(nu+0.5);
+      bool isint=(fabs(nu-double(n))<1.0e-11 && fabs(nu)<1000000.0);
+      if (isint){
+        switch (kind){
+        case 0: r=cephes_giac_bessel_i(n,d); break;
+        case 1: r=cephes_giac_bessel_j(n,d); break;
+        case 2: r=cephes_giac_bessel_k(n,d); break;
+        default: r=cephes_giac_bessel_y(n,d); break;
+        }
+      } else {
+        switch (kind){
+        case 0: r=cephes_giac_bessel_i_nu(nu,d); break;
+        case 1: r=cephes_giac_bessel_j_nu(nu,d); break;
+        case 2: r=cephes_giac_bessel_k_nu(nu,d); break;
+        default: r=cephes_giac_bessel_y_nu(nu,d); break;
+        }
+      }
+      if (std::isfinite(r)) return gen(r);
+    }
+    gen gn=gen(makevecteur(ordg,xg),_SEQ__VECT);
     switch (kind){
     case 0: return symbolic(at_BesselI,gn);
     case 1: return symbolic(at_BesselJ,gn);

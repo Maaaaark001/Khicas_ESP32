@@ -1,12 +1,16 @@
 # Netlib 后续可移植库与高级 CAS 功能缺口调研
 
-> **2026-12-20 状态说明**：本文是 2026-12-19 的调研快照，其中多数“下一批”候选已在 _p41–_p46 落地（Cephes Airy/Bessel/misc/ellf、复数 polylog、Li/spline/lsq、随机数、复数高精度、3D 高度场/参数/隐式/等高线与 PNG 导出）。最新能力矩阵、主流 CAS 对比与后续路线见 [`cas-comparison-2026-12-20.md`](cas-comparison-2026-12-20.md)；开工前请以该报告与 `AGENTS.md` 当前状态为准。
+> **2026-12-20 _p47 状态说明**：本文是 2026-12-19 的调研快照，其中多数“下一批”候选已在 _p41–_p47 落地（Cephes Airy/Bessel/misc/ellf、复数 polylog、Li/spline/lsq、随机数、复数高精度、3D 高度场/参数/隐式/等高线/填色等高线与 PNG 导出、Graphest 隐式/不等式绘图、Data CSV、实数非整数阶 Bessel、JacobiP/Gegenbauer、logistic/lognormal、高精度 erf/erfc）。最新能力矩阵、主流 CAS 对比与后续路线见 [`cas-comparison-2026-12-20.md`](cas-comparison-2026-12-20.md)；开工前请以该报告与 `AGENTS.md` 当前状态为准。
 
 日期：2026-12-19。范围：仅调研，未实现新功能；OTA 5 MiB 调整见 `docs/research/giac-port-audit.md` §9.17。
 
 > 进展（2026-12-19，_p44）：P0（Li、spline）与 P1（Cephes lmdif→lsq、cpolylog→复数 polylog）均已实现并真机验证，详见 `docs/research/giac-port-audit.md` §9.18。下文保留调研时基线与优先级作为历史记录。
 >
 > 进展（2026-12-19，_p45）：随机源统一 TinyMT32 并新增状态接口/无偏抽样，`khighprec.cc` 支持复数高精度，`lsq`/`spline` 可用性增强，并新增自定义 3D 高度场 `plot3d`；真机验证 247/247。详见 `docs/research/giac-port-audit.md` §9.19。
+>
+> 进展（2026-12-20，_p46）：3D 参数曲面/隐式等值面/等高线、PNG 导出；详见 §9.20。
+>
+> 进展（2026-12-20，_p47）：2D 参数/极坐标/ODE 方向场与解曲线、Graphest 隐式/不等式绘图、3D 填色等高线/色标/刻度、Data 表格 CSV、JacobiP/Gegenbauer、logistic/lognormal、实数非整数阶 Bessel、高精度 erf/erfc；详见 §9.21。
 
 当前基线：KhiCAS@ESP32-S3（320×240、240 MHz、无 WiFi），giac-port 活动词法表 749 命令，`calc.bin` 0x3ab870（3,848,304 B）；OTA 双槽各 5 MiB，镜像余量 0x154790（26.6%，约 27%）；storage 5.875 MiB。
 

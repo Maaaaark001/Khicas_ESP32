@@ -1,15 +1,15 @@
 {
- "timestamp": "2026-12-20 01:03:09",
+ "timestamp": "2026-12-20 02:43:51",
  "port": "COM3",
- "passed": 251,
- "total": 251,
- "seconds": 430.35186767578125,
+ "passed": 290,
+ "total": 290,
+ "seconds": 554.8735237121582,
  "results": [
   {
    "category": "基础算术",
    "name": "加减乘除",
    "ok": true,
-   "detail": "2+2 -> 4 (0.20s)"
+   "detail": "2+2 -> 4 (0.02s)"
   },
   {
    "category": "基础算术",
@@ -33,7 +33,7 @@
    "category": "基础算术",
    "name": "小数显示",
    "ok": true,
-   "detail": "0.75 -> 0.75 (0.03s)"
+   "detail": "0.75 -> 0.75 (0.02s)"
   },
   {
    "category": "基础算术",
@@ -45,7 +45,7 @@
    "category": "基础算术",
    "name": "最小公倍数",
    "ok": true,
-   "detail": "lcm(4,6) -> 12 (0.03s)"
+   "detail": "lcm(4,6) -> 12 (0.01s)"
   },
   {
    "category": "基础算术",
@@ -69,37 +69,37 @@
    "category": "基础算术",
    "name": "组合数 comb",
    "ok": true,
-   "detail": "comb(6,2) -> 15 (0.03s)"
+   "detail": "comb(6,2) -> 15 (0.02s)"
   },
   {
    "category": "数值计算",
    "name": "浮点 pi",
    "ok": true,
-   "detail": "evalf(pi) -> 3.14159 (0.03s)"
+   "detail": "evalf(pi) -> 3.14159 (0.02s)"
   },
   {
    "category": "数值计算",
    "name": "浮点 sqrt(2)",
    "ok": true,
-   "detail": "evalf(sqrt(2)) -> 1.41421 (0.03s)"
+   "detail": "evalf(sqrt(2)) -> 1.41421 (0.02s)"
   },
   {
    "category": "数值计算",
    "name": "浮点 sin(1)",
    "ok": true,
-   "detail": "evalf(sin(1)) -> 0.841471 (0.02s)"
+   "detail": "evalf(sin(1)) -> 0.841471 (0.03s)"
   },
   {
    "category": "数值计算",
    "name": "浮点 cos(1)",
    "ok": true,
-   "detail": "evalf(cos(1)) -> 0.540302 (0.02s)"
+   "detail": "evalf(cos(1)) -> 0.540302 (0.03s)"
   },
   {
    "category": "数值计算",
    "name": "浮点 ln(2)",
    "ok": true,
-   "detail": "evalf(ln(2)) -> 0.693147 (0.02s)"
+   "detail": "evalf(ln(2)) -> 0.693147 (0.01s)"
   },
   {
    "category": "复数",
@@ -117,13 +117,13 @@
    "category": "复数",
    "name": "实部",
    "ok": true,
-   "detail": "re(2+3*i) -> 2 (0.02s)"
+   "detail": "re(2+3*i) -> 2 (0.03s)"
   },
   {
    "category": "复数",
    "name": "虚部",
    "ok": true,
-   "detail": "im(2+3*i) -> 3 (0.02s)"
+   "detail": "im(2+3*i) -> 3 (0.01s)"
   },
   {
    "category": "复数",
@@ -135,13 +135,13 @@
    "category": "符号代数",
    "name": "多项式展开",
    "ok": true,
-   "detail": "expand((x+1)^10) -> x^10+10*x^9+45*x^8+120*x^7+210*x^6+252*x^5+210*x^4+120*x^3+45*x^2+10*x+1 (0.04s)"
+   "detail": "expand((x+1)^10) -> x^10+10*x^9+45*x^8+120*x^7+210*x^6+252*x^5+210*x^4+120*x^3+45*x^2+10*x+1 (0.03s)"
   },
   {
    "category": "符号代数",
    "name": "因式分解",
    "ok": true,
-   "detail": "factor(x^8-1) -> (x-1)*(x+1)*(x^2+1)*(x^4+1) (0.03s)"
+   "detail": "factor(x^8-1) -> (x-1)*(x+1)*(x^2+1)*(x^4+1) (0.02s)"
   },
   {
    "category": "符号代数",
@@ -153,7 +153,7 @@
    "category": "符号代数",
    "name": "部分分式",
    "ok": true,
-   "detail": "partfrac(1/(x^2-1),x) -> 1/2/(x-1)-1/2/(x+1) (0.04s)"
+   "detail": "partfrac(1/(x^2-1),x) -> 1/2/(x-1)-1/2/(x+1) (0.03s)"
   },
   {
    "category": "符号代数",
@@ -177,7 +177,7 @@
    "category": "方程求解",
    "name": "一元二次方程",
    "ok": true,
-   "detail": "solve(x^2-4=0,x) -> list[-2, 2] (0.04s)"
+   "detail": "solve(x^2-4=0,x) -> list[-2, 2] (0.03s)"
   },
   {
    "category": "方程求解",
@@ -189,13 +189,13 @@
    "category": "极限",
    "name": "sin(x)/x @0",
    "ok": true,
-   "detail": "limit(sin(x)/x,x,0) -> 1 (0.04s)"
+   "detail": "limit(sin(x)/x,x,0) -> 1 (0.03s)"
   },
   {
    "category": "极限",
    "name": "1/x @inf",
    "ok": true,
-   "detail": "limit(1/x,x,inf) -> 0 (0.03s)"
+   "detail": "limit(1/x,x,inf) -> 0 (0.02s)"
   },
   {
    "category": "求和求积",
@@ -219,7 +219,7 @@
    "category": "级数",
    "name": "泰勒展开 sin(x)",
    "ok": true,
-   "detail": "series(sin(x),x,0,5) -> x-1/6*x^3+1/120*x^5+x^6*order_size(x) (0.03s)"
+   "detail": "series(sin(x),x,0,5) -> x-1/6*x^3+1/120*x^5+x^6*order_size(x) (0.02s)"
   },
   {
    "category": "级数",
@@ -231,7 +231,7 @@
    "category": "微积分",
    "name": "导数",
    "ok": true,
-   "detail": "diff(x^2*sin(x),x) -> 2*x*sin(x)+x^2*cos(x) (0.04s)"
+   "detail": "diff(x^2*sin(x),x) -> 2*x*sin(x)+x^2*cos(x) (0.03s)"
   },
   {
    "category": "微积分",
@@ -255,43 +255,43 @@
    "category": "微积分",
    "name": "不定积分 ln(x)",
    "ok": true,
-   "detail": "integrate(ln(x),x) -> x*ln(x)-x (0.02s)"
+   "detail": "integrate(ln(x),x) -> x*ln(x)-x (0.01s)"
   },
   {
    "category": "微积分",
    "name": "不定积分 sqrt(1-x^2)",
    "ok": true,
-   "detail": "integrate(sqrt(1-x^2),x) -> 1/2*x*sqrt(-x^2+1)+1/2*asin(x) (0.16s)"
+   "detail": "integrate(sqrt(1-x^2),x) -> 1/2*x*sqrt(-x^2+1)+1/2*asin(x) (0.15s)"
   },
   {
    "category": "微积分",
    "name": "定积分 sqrt(1-x^2) [-1,1]",
    "ok": true,
-   "detail": "integrate(sqrt(1-x^2),x,-1,1) -> 1/2*pi (0.22s)"
+   "detail": "integrate(sqrt(1-x^2),x,-1,1) -> 1/2*pi (0.19s)"
   },
   {
    "category": "微积分",
    "name": "定积分 sqrt(1-x^2) [0,1]",
    "ok": true,
-   "detail": "integrate(sqrt(1-x^2),x,0,1) -> 1/4*pi (0.04s)"
+   "detail": "integrate(sqrt(1-x^2),x,0,1) -> 1/4*pi (0.03s)"
   },
   {
    "category": "微积分",
    "name": "定积分 sin(x) [0,pi]",
    "ok": true,
-   "detail": "integrate(sin(x),x,0,pi) -> 2 (0.04s)"
+   "detail": "integrate(sin(x),x,0,pi) -> 2 (0.05s)"
   },
   {
    "category": "微积分",
    "name": "定积分 1/x [1,e]",
    "ok": true,
-   "detail": "integrate(1/x,x,1,exp(1)) -> 1 (0.05s)"
+   "detail": "integrate(1/x,x,1,exp(1)) -> 1 (0.04s)"
   },
   {
    "category": "微积分",
    "name": "定积分浮点求值",
    "ok": true,
-   "detail": "evalf(integrate(sqrt(1-x^2),x,0,1)) -> 0.785398 (0.04s)"
+   "detail": "evalf(integrate(sqrt(1-x^2),x,0,1)) -> 0.785398 (0.03s)"
   },
   {
    "category": "线性代数",
@@ -303,31 +303,31 @@
    "category": "线性代数",
    "name": "3x3 行列式",
    "ok": true,
-   "detail": "det([[1,2,3],[0,1,4],[5,6,0]]) -> 1 (0.02s)"
+   "detail": "det([[1,2,3],[0,1,4],[5,6,0]]) -> 1 (0.03s)"
   },
   {
    "category": "线性代数",
    "name": "2x2 逆矩阵",
    "ok": true,
-   "detail": "inv([[1,2],[3,4]]) -> [[-2, 1],   [3/2, -1/2]] (0.03s)"
+   "detail": "inv([[1,2],[3,4]]) -> [[-2, 1],   [3/2, -1/2]] (0.02s)"
   },
   {
    "category": "线性代数",
    "name": "矩阵秩",
    "ok": true,
-   "detail": "rank([[1,2],[2,4]]) -> 1 (0.04s)"
+   "detail": "rank([[1,2],[2,4]]) -> 1 (0.03s)"
   },
   {
    "category": "线性代数",
    "name": "矩阵转置",
    "ok": true,
-   "detail": "tran([[1,2],[3,4]]) -> [[1, 3],   [2, 4]] (0.02s)"
+   "detail": "tran([[1,2],[3,4]]) -> [[1, 3],   [2, 4]] (0.03s)"
   },
   {
    "category": "线性代数",
    "name": "矩阵乘法",
    "ok": true,
-   "detail": "[[1,2],[3,4]]*[[1,0],[0,1]] -> [[1, 2],   [3, 4]] (0.02s)"
+   "detail": "[[1,2],[3,4]]*[[1,0],[0,1]] -> [[1, 2],   [3, 4]] (0.03s)"
   },
   {
    "category": "三角/对数",
@@ -339,7 +339,7 @@
    "category": "三角/对数",
    "name": "cos(pi/3)",
    "ok": true,
-   "detail": "cos(pi/3) -> 1/2 (0.02s)"
+   "detail": "cos(pi/3) -> 1/2 (0.04s)"
   },
   {
    "category": "三角/对数",
@@ -369,7 +369,7 @@
    "category": "三角/对数",
    "name": "exp(0)",
    "ok": true,
-   "detail": "exp(0) -> 1 (0.03s)"
+   "detail": "exp(0) -> 1 (0.02s)"
   },
   {
    "category": "三角/对数",
@@ -381,13 +381,13 @@
    "category": "三角/对数",
    "name": "sqrt(2)^2",
    "ok": true,
-   "detail": "sqrt(2)^2 -> 2 (0.02s)"
+   "detail": "sqrt(2)^2 -> 2 (0.03s)"
   },
   {
    "category": "三角/对数",
    "name": "sqrt(16)",
    "ok": true,
-   "detail": "sqrt(16) -> 4 (0.01s)"
+   "detail": "sqrt(16) -> 4 (0.02s)"
   },
   {
    "category": "数论",
@@ -417,25 +417,25 @@
    "category": "变量与函数",
    "name": "引用变量 a+1",
    "ok": true,
-   "detail": "a+1 -> 6 (0.01s)"
+   "detail": "a+1 -> 6 (0.02s)"
   },
   {
    "category": "变量与函数",
    "name": "函数定义 f(x)",
    "ok": true,
-   "detail": "f(x):=x^2+1 -> (x)->x^2+1 (0.03s)"
+   "detail": "f(x):=x^2+1 -> (x)->x^2+1 (0.02s)"
   },
   {
    "category": "变量与函数",
    "name": "函数调用 f(3)",
    "ok": true,
-   "detail": "f(3) -> 10 (0.03s)"
+   "detail": "f(3) -> 10 (0.02s)"
   },
   {
    "category": "高精度",
    "name": "evalf(pi,20)",
    "ok": true,
-   "detail": "evalf(pi,20) -> 3.1415926535897932385 (0.04s)"
+   "detail": "evalf(pi,20) -> 3.1415926535897932385 (0.03s)"
   },
   {
    "category": "高精度",
@@ -447,19 +447,19 @@
    "category": "高精度",
    "name": "evalf(exp(1),20)",
    "ok": true,
-   "detail": "evalf(exp(1),20) -> 2.7182818284590452354 (0.04s)"
+   "detail": "evalf(exp(1),20) -> 2.7182818284590452354 (0.03s)"
   },
   {
    "category": "高精度",
    "name": "evalf(sin(1),20)",
    "ok": true,
-   "detail": "evalf(sin(1),20) -> 0.84147098480789650665 (0.02s)"
+   "detail": "evalf(sin(1),20) -> 0.84147098480789650665 (0.04s)"
   },
   {
    "category": "高精度",
    "name": "evalf(ln(2),20)",
    "ok": true,
-   "detail": "evalf(ln(2),20) -> 0.69314718055994530942 (0.04s)"
+   "detail": "evalf(ln(2),20) -> 0.69314718055994530942 (0.02s)"
   },
   {
    "category": "四元数",
@@ -471,7 +471,7 @@
    "category": "四元数",
    "name": "i*j=k",
    "ok": true,
-   "detail": "quaternion(0,1,0,0)*quaternion(0,0,1,0) -> quaternion(0,0,0,1) (0.03s)"
+   "detail": "quaternion(0,1,0,0)*quaternion(0,0,1,0) -> quaternion(0,0,0,1) (0.02s)"
   },
   {
    "category": "四元数",
@@ -531,7 +531,7 @@
    "category": "特殊函数",
    "name": "lgamma(5) 符号",
    "ok": true,
-   "detail": "lgamma(5) -> ln(24) (0.02s)"
+   "detail": "lgamma(5) -> ln(24) (0.01s)"
   },
   {
    "category": "特殊函数",
@@ -555,13 +555,13 @@
    "category": "特殊函数",
    "name": "广义调和数",
    "ok": true,
-   "detail": "harmonic(2,3) -> 49/36 (0.02s)"
+   "detail": "harmonic(2,3) -> 49/36 (0.03s)"
   },
   {
    "category": "特殊函数",
    "name": "调和数无穷",
    "ok": true,
-   "detail": "harmonic(2,inf) -> 1/6*pi^2 (0.04s)"
+   "detail": "harmonic(2,inf) -> 1/6*pi^2 (0.03s)"
   },
   {
    "category": "线性代数",
@@ -579,25 +579,25 @@
    "category": "特殊函数",
    "name": "LambertW(1.0)",
    "ok": true,
-   "detail": "LambertW(1.0) -> 0.567143 (0.03s)"
+   "detail": "LambertW(1.0) -> 0.567143 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "LambertW 分支 -1",
    "ok": true,
-   "detail": "LambertW(-0.1,-1) -> -3.57715 (0.02s)"
+   "detail": "LambertW(-0.1,-1) -> -3.57715 (0.03s)"
   },
   {
    "category": "微积分",
    "name": "LambertW 导数",
    "ok": true,
-   "detail": "diff(LambertW(x),x) -> LambertW(x)/x/(1+LambertW(x)) (0.02s)"
+   "detail": "diff(LambertW(x),x) -> LambertW(x)/x/(1+LambertW(x)) (0.03s)"
   },
   {
    "category": "级数",
    "name": "LambertW 泰勒",
    "ok": true,
-   "detail": "taylor(LambertW(x),x,4,0) -> x-x^2+3/2*x^3-8/3*x^4 (0.02s)"
+   "detail": "taylor(LambertW(x),x,4,0) -> x-x^2+3/2*x^3-8/3*x^4 (0.01s)"
   },
   {
    "category": "高精度",
@@ -609,13 +609,13 @@
    "category": "高精度",
    "name": "evalf(LambertW(1),50)",
    "ok": true,
-   "detail": "evalf(LambertW(1),50) -> 0.56714329040978387299996866221035554975381578718651 (0.09s)"
+   "detail": "evalf(LambertW(1),50) -> 0.56714329040978387299996866221035554975381578718651 (0.10s)"
   },
   {
    "category": "高精度",
    "name": "evalf(LambertW(-1/10),20)",
    "ok": true,
-   "detail": "evalf(LambertW(-1/10),20) -> -0.11183255915896296483 (0.06s)"
+   "detail": "evalf(LambertW(-1/10),20) -> -0.11183255915896296483 (0.05s)"
   },
   {
    "category": "高精度",
@@ -627,13 +627,13 @@
    "category": "特殊函数",
    "name": "Airy_Ai(0)",
    "ok": true,
-   "detail": "Airy_Ai(0) -> 0.355028 (0.03s)"
+   "detail": "Airy_Ai(0) -> 0.355028 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "Airy_Ai(1)",
    "ok": true,
-   "detail": "Airy_Ai(1) -> 0.135292 (0.04s)"
+   "detail": "Airy_Ai(1) -> 0.135292 (0.03s)"
   },
   {
    "category": "特殊函数",
@@ -645,7 +645,7 @@
    "category": "特殊函数",
    "name": "Airy_Bi(1)",
    "ok": true,
-   "detail": "Airy_Bi(1) -> 1.20742 (0.03s)"
+   "detail": "Airy_Bi(1) -> 1.20742 (0.01s)"
   },
   {
    "category": "特殊函数",
@@ -663,13 +663,13 @@
    "category": "特殊函数",
    "name": "BesselJ(1,1)",
    "ok": true,
-   "detail": "BesselJ(1,1) -> 0.440051 (0.03s)"
+   "detail": "BesselJ(1,1) -> 0.440051 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "BesselJ(3,50)",
    "ok": true,
-   "detail": "BesselJ(3,50) -> 0.0927348 (0.03s)"
+   "detail": "BesselJ(3,50) -> 0.0927348 (0.01s)"
   },
   {
    "category": "特殊函数",
@@ -681,7 +681,7 @@
    "category": "特殊函数",
    "name": "BesselY(0,1)",
    "ok": true,
-   "detail": "BesselY(0,1) -> 0.088257 (0.02s)"
+   "detail": "BesselY(0,1) -> 0.088257 (0.03s)"
   },
   {
    "category": "特殊函数",
@@ -693,7 +693,7 @@
    "category": "特殊函数",
    "name": "BesselI(1,1)",
    "ok": true,
-   "detail": "BesselI(1,1) -> 0.565159 (0.03s)"
+   "detail": "BesselI(1,1) -> 0.565159 (0.02s)"
   },
   {
    "category": "特殊函数",
@@ -705,7 +705,7 @@
    "category": "特殊函数",
    "name": "BesselK(0,1)",
    "ok": true,
-   "detail": "BesselK(0,1) -> 0.421024 (0.03s)"
+   "detail": "BesselK(0,1) -> 0.421024 (0.02s)"
   },
   {
    "category": "特殊函数",
@@ -717,91 +717,91 @@
    "category": "特殊函数",
    "name": "BesselK(10,10)",
    "ok": true,
-   "detail": "BesselK(10,10) -> 0.00161426 (0.03s)"
+   "detail": "BesselK(10,10) -> 0.00161426 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "BesselK(50,50)",
    "ok": true,
-   "detail": "BesselK(50,50) -> 4.00601e-13 (0.03s)"
+   "detail": "BesselK(50,50) -> 4.00601e-13 (0.01s)"
   },
   {
    "category": "特殊函数",
    "name": "besselJ 小写",
    "ok": true,
-   "detail": "besselJ([1,0]) -> 0.765198 (0.02s)"
+   "detail": "besselJ([1,0]) -> 0.765198 (0.01s)"
   },
   {
    "category": "特殊函数",
    "name": "besselK 小写",
    "ok": true,
-   "detail": "besselK([1,0]) -> 0.421024 (0.04s)"
+   "detail": "besselK([1,0]) -> 0.421024 (0.01s)"
   },
   {
    "category": "特殊函数",
    "name": "BesselJ 符号",
    "ok": true,
-   "detail": "BesselJ(2,x) -> BesselJ(2,x) (0.03s)"
+   "detail": "BesselJ(2,x) -> BesselJ(2,x) (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "FresnelS(1)",
    "ok": true,
-   "detail": "FresnelS(1) -> 0.438259 (0.02s)"
+   "detail": "FresnelS(1) -> 0.438259 (0.04s)"
   },
   {
    "category": "特殊函数",
    "name": "FresnelC(1)",
    "ok": true,
-   "detail": "FresnelC(1) -> 0.779893 (0.02s)"
+   "detail": "FresnelC(1) -> 0.779893 (0.01s)"
   },
   {
    "category": "特殊函数",
    "name": "FresnelS(-1)",
    "ok": true,
-   "detail": "FresnelS(-1) -> -0.438259 (0.01s)"
+   "detail": "FresnelS(-1) -> -0.438259 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "Si(1)",
    "ok": true,
-   "detail": "Si(1) -> 0.946083 (0.03s)"
+   "detail": "Si(1) -> 0.946083 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "Ci(1)",
    "ok": true,
-   "detail": "Ci(1) -> 0.337404 (0.02s)"
+   "detail": "Ci(1) -> 0.337404 (0.03s)"
   },
   {
    "category": "特殊函数",
    "name": "Si(-1)",
    "ok": true,
-   "detail": "Si(-1) -> -0.946083 (0.03s)"
+   "detail": "Si(-1) -> -0.946083 (0.04s)"
   },
   {
    "category": "特殊函数",
    "name": "Shi(1)",
    "ok": true,
-   "detail": "Shi(1) -> 1.05725 (0.03s)"
+   "detail": "Shi(1) -> 1.05725 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "Chi(1)",
    "ok": true,
-   "detail": "Chi(1) -> 0.837867 (0.03s)"
+   "detail": "Chi(1) -> 0.837867 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "Dawson(1)",
    "ok": true,
-   "detail": "Dawson(1) -> 0.53808 (0.03s)"
+   "detail": "Dawson(1) -> 0.53808 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "Dawson(-2)",
    "ok": true,
-   "detail": "Dawson(-2) -> -0.30134 (0.02s)"
+   "detail": "Dawson(-2) -> -0.30134 (0.03s)"
   },
   {
    "category": "特殊函数",
@@ -813,7 +813,7 @@
    "category": "特殊函数",
    "name": "Ei(-1)",
    "ok": true,
-   "detail": "Ei(-1) -> -0.219384 (0.02s)"
+   "detail": "Ei(-1) -> -0.219384 (0.03s)"
   },
   {
    "category": "特殊函数",
@@ -825,19 +825,19 @@
    "category": "特殊函数",
    "name": "expn(3,0)",
    "ok": true,
-   "detail": "expn(3,0) -> 0.5 (0.03s)"
+   "detail": "expn(3,0) -> 0.5 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "polylog(2,0.5)",
    "ok": true,
-   "detail": "polylog(2,0.5) -> 0.582241 (0.03s)"
+   "detail": "polylog(2,0.5) -> 0.582241 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "polylog(3,0.5)",
    "ok": true,
-   "detail": "polylog(3,0.5) -> 0.537213 (0.03s)"
+   "detail": "polylog(3,0.5) -> 0.537213 (0.04s)"
   },
   {
    "category": "特殊函数",
@@ -855,31 +855,31 @@
    "category": "特殊函数",
    "name": "polylog(2,0.9)",
    "ok": true,
-   "detail": "polylog(2,0.9) -> 1.29971 (0.03s)"
+   "detail": "polylog(2,0.9) -> 1.29971 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "Si 符号",
    "ok": true,
-   "detail": "Si(x) -> Si(x) (0.03s)"
+   "detail": "Si(x) -> Si(x) (0.01s)"
   },
   {
    "category": "特殊函数",
    "name": "Ci(0) 留符号",
    "ok": true,
-   "detail": "Ci(0) -> Ci(0) (0.02s)"
+   "detail": "Ci(0) -> Ci(0) (0.03s)"
   },
   {
    "category": "特殊函数",
    "name": "polylog 实轴 x>1 主分支",
    "ok": true,
-   "detail": "evalf(polylog(2,2)) -> 2.4674-2.17759*i (0.03s)"
+   "detail": "evalf(polylog(2,2)) -> 2.4674-2.17759*i (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "EllipticK(0.5)",
    "ok": true,
-   "detail": "EllipticK(0.5) -> 1.85407 (0.03s)"
+   "detail": "EllipticK(0.5) -> 1.85407 (0.01s)"
   },
   {
    "category": "特殊函数",
@@ -915,7 +915,7 @@
    "category": "特殊函数",
    "name": "EllipticF(pi/2,0.5)",
    "ok": true,
-   "detail": "EllipticF(pi/2,0.5) -> 1.85407 (0.01s)"
+   "detail": "EllipticF(pi/2,0.5) -> 1.85407 (0.02s)"
   },
   {
    "category": "特殊函数",
@@ -927,7 +927,7 @@
    "category": "特殊函数",
    "name": "JacobiCN(1,0.5)",
    "ok": true,
-   "detail": "JacobiCN(1,0.5) -> 0.595977 (0.04s)"
+   "detail": "JacobiCN(1,0.5) -> 0.595977 (0.02s)"
   },
   {
    "category": "特殊函数",
@@ -939,7 +939,7 @@
    "category": "特殊函数",
    "name": "JacobiAM(1,0.5)",
    "ok": true,
-   "detail": "JacobiAM(1,0.5) -> 0.932315 (0.02s)"
+   "detail": "JacobiAM(1,0.5) -> 0.932315 (0.01s)"
   },
   {
    "category": "特殊函数",
@@ -951,13 +951,13 @@
    "category": "特殊函数",
    "name": "JacobiSN(-1,0.5)",
    "ok": true,
-   "detail": "JacobiSN(-1,0.5) -> -0.803002 (0.03s)"
+   "detail": "JacobiSN(-1,0.5) -> -0.803002 (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "JacobiSN(1,0)",
    "ok": true,
-   "detail": "JacobiSN(1,0) -> 0.841471 (0.03s)"
+   "detail": "JacobiSN(1,0) -> 0.841471 (0.02s)"
   },
   {
    "category": "特殊函数",
@@ -969,13 +969,13 @@
    "category": "特殊函数",
    "name": "Li(2) 对数积分",
    "ok": true,
-   "detail": "Li(2) -> 1.04516 (0.03s)"
+   "detail": "Li(2) -> 1.04516 (0.01s)"
   },
   {
    "category": "特殊函数",
    "name": "Li(0.5)",
    "ok": true,
-   "detail": "Li(0.5) -> -0.378671 (0.03s)"
+   "detail": "Li(0.5) -> -0.378671 (0.01s)"
   },
   {
    "category": "特殊函数",
@@ -987,13 +987,13 @@
    "category": "数值计算",
    "name": "spline 三次样条求值",
    "ok": true,
-   "detail": "spline([0,1,2],[1,3,0],1.5) -> 1.96875 (0.03s)"
+   "detail": "spline([0,1,2],[1,3,0],1.5) -> 1.96875 (0.02s)"
   },
   {
    "category": "数值计算",
    "name": "spline 多点求值",
    "ok": true,
-   "detail": "spline([0,1,2],[1,3,0],[0.5,1.5]) -> [2.46875, 1.96875] (0.03s)"
+   "detail": "spline([0,1,2],[1,3,0],[0.5,1.5]) -> [2.46875, 1.96875] (0.04s)"
   },
   {
    "category": "符号代数",
@@ -1005,25 +1005,25 @@
    "category": "数值计算",
    "name": "lsq 线性最小二乘",
    "ok": true,
-   "detail": "lsq([0,1,2],[1,4,7],[1,x]) -> [1, 3] (0.04s)"
+   "detail": "lsq([0,1,2],[1,4,7],[1,x]) -> [1, 3] (0.03s)"
   },
   {
    "category": "数值计算",
    "name": "LSQ 大写线性最小二乘",
    "ok": true,
-   "detail": "LSQ([0,1,2],[1,4,7],[1,x]) -> [1, 3] (0.04s)"
+   "detail": "LSQ([0,1,2],[1,4,7],[1,x]) -> [1, 3] (0.03s)"
   },
   {
    "category": "数值计算",
    "name": "lsq 线性拟合残差",
    "ok": true,
-   "detail": "lsq([u*0+v-1,u*1+v-4,u*2+v-8],[u,v],[0,0]) -> [3.5, 0.833333] (0.02s)"
+   "detail": "lsq([u*0+v-1,u*1+v-4,u*2+v-8],[u,v],[0,0]) -> [3.5, 0.833333] (0.03s)"
   },
   {
    "category": "数值计算",
    "name": "lsq 非线性指数拟合",
    "ok": true,
-   "detail": "lsq([u*exp(v*0)-2,u*exp(v*1)-2*exp(1),u*exp(v*2)-2*exp(2)],[u,v],[1,0.5]) -> [2.0, 1.0] (0.05s)"
+   "detail": "lsq([u*exp(v*0)-2,u*exp(v*1)-2*exp(1),u*exp(v*2)-2*exp(2)],[u,v],[1,0.5]) -> [2.0, 1.0] (0.06s)"
   },
   {
    "category": "数值计算",
@@ -1035,37 +1035,37 @@
    "category": "特殊函数",
    "name": "复数 polylog(2,0.5+0.5i)",
    "ok": true,
-   "detail": "evalf(polylog(2,0.5+0.5*i)) -> 0.453985+0.643767*i (0.02s)"
+   "detail": "evalf(polylog(2,0.5+0.5*i)) -> 0.453985+0.643767*i (0.03s)"
   },
   {
    "category": "特殊函数",
    "name": "复数 polylog 3 阶",
    "ok": true,
-   "detail": "evalf(polylog(3,0.5+0.5*i)) -> 0.48616+0.570077*i (0.02s)"
+   "detail": "evalf(polylog(3,0.5+0.5*i)) -> 0.48616+0.570077*i (0.03s)"
   },
   {
    "category": "特殊函数",
    "name": "复数 polylog 大参数",
    "ok": true,
-   "detail": "evalf(polylog(2,2.0+1.0*i)) -> 1.18669+2.40774*i (0.02s)"
+   "detail": "evalf(polylog(2,2.0+1.0*i)) -> 1.18669+2.40774*i (0.03s)"
   },
   {
    "category": "特殊函数",
    "name": "复数 polylog(2,i)",
    "ok": true,
-   "detail": "polylog(2,i) -> -0.205617+0.915966*i (0.03s)"
+   "detail": "polylog(2,i) -> -0.205617+0.915966*i (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "复数 polylog 负阶",
    "ok": true,
-   "detail": "polylog(-1,0.5+0.5*i) -> -1.0+i (0.03s)"
+   "detail": "polylog(-1,0.5+0.5*i) -> -1.0+i (0.02s)"
   },
   {
    "category": "特殊函数",
    "name": "polylog(1,2) 对数分支",
    "ok": true,
-   "detail": "evalf(polylog(1,2)) -> -3.14159*i (0.03s)"
+   "detail": "evalf(polylog(1,2)) -> -3.14159*i (0.02s)"
   },
   {
    "category": "特殊函数",
@@ -1077,19 +1077,19 @@
    "category": "高精度",
    "name": "复数 pi+i 15位",
    "ok": true,
-   "detail": "evalf(pi+i,15) -> 3.14159265358979+i (0.03s)"
+   "detail": "evalf(pi+i,15) -> 3.14159265358979+i (0.04s)"
   },
   {
    "category": "高精度",
    "name": "复数 exp(i) 15位",
    "ok": true,
-   "detail": "evalf(exp(i),15) -> 0.54030230586814+0.841470984807897*i (0.06s)"
+   "detail": "evalf(exp(i),15) -> 0.54030230586814+0.841470984807897*i (0.04s)"
   },
   {
    "category": "高精度",
    "name": "复数 ln(-1) 15位",
    "ok": true,
-   "detail": "evalf(ln(-1),15) -> 3.14159265358979*i (0.03s)"
+   "detail": "evalf(ln(-1),15) -> 3.14159265358979*i (0.02s)"
   },
   {
    "category": "高精度",
@@ -1107,19 +1107,19 @@
    "category": "高精度",
    "name": "复数 LambertW(-1/2) 15位",
    "ok": true,
-   "detail": "evalf(LambertW(-1/2),15) -> -0.794023632344689+0.770111750510379*i (0.21s)"
+   "detail": "evalf(LambertW(-1/2),15) -> -0.794023632344689+0.770111750510379*i (0.20s)"
   },
   {
    "category": "高精度",
    "name": "复数倒数 15位",
    "ok": true,
-   "detail": "evalf(1/(3+4*i),15) -> 0.12-0.16*i (0.03s)"
+   "detail": "evalf(1/(3+4*i),15) -> 0.12-0.16*i (0.04s)"
   },
   {
    "category": "高精度",
    "name": "复数复幂 15位",
    "ok": true,
-   "detail": "evalf((1+i)^(2+i),15) -> -0.309743504928494+0.857658012588736*i (0.06s)"
+   "detail": "evalf((1+i)^(2+i),15) -> -0.309743504928494+0.857658012588736*i (0.07s)"
   },
   {
    "category": "数值计算",
@@ -1131,7 +1131,7 @@
    "category": "数值计算",
    "name": "spline 右端点",
    "ok": true,
-   "detail": "spline([0,1,2],[1,3,0],2,3) -> 0 (0.03s)"
+   "detail": "spline([0,1,2],[1,3,0],2,3) -> 0 (0.04s)"
   },
   {
    "category": "数值计算",
@@ -1143,7 +1143,7 @@
    "category": "数值计算",
    "name": "spline 外推 flag=1",
    "ok": true,
-   "detail": "spline([0,1,2],[1,3,0],-1,3,1) -> -1 (0.03s)"
+   "detail": "spline([0,1,2],[1,3,0],-1,3,1) -> -1 (0.04s)"
   },
   {
    "category": "数值计算",
@@ -1161,7 +1161,7 @@
    "category": "数值计算",
    "name": "lsq weights=[1,1,10]",
    "ok": true,
-   "detail": "lsq([u*0+v-1,u*1+v-4,u*2+v-8],[u,v],[0,0],weights=[1,1,10]) -> [3.58824, 0.803922] (0.03s)"
+   "detail": "lsq([u*0+v-1,u*1+v-4,u*2+v-8],[u,v],[0,0],weights=[1,1,10]) -> [3.58824, 0.803922] (0.04s)"
   },
   {
    "category": "数值计算",
@@ -1179,7 +1179,7 @@
    "category": "随机数",
    "name": "randstate 保存",
    "ok": true,
-   "detail": "rndst:=randstate() -> [12345, 1195025823, 95432512, 2087333467, -719576929, -1888480786, -59179233, 932445695] (0.03s)"
+   "detail": "rndst:=randstate() -> [12345, 1195025823, 95432512, 2087333467, -719576929, -1888480786, -59179233, 932445695] (0.02s)"
   },
   {
    "category": "随机数",
@@ -1203,31 +1203,31 @@
    "category": "随机数",
    "name": "恢复后 rand(100) #1",
    "ok": true,
-   "detail": "rand(100) -> 80 (0.02s)"
+   "detail": "rand(100) -> 80 (0.03s)"
   },
   {
    "category": "随机数",
    "name": "恢复后 rand(100) #2",
    "ok": true,
-   "detail": "rand(100) -> 84 (0.03s)"
+   "detail": "rand(100) -> 84 (0.02s)"
   },
   {
    "category": "随机数",
    "name": "重置 srand(12345)",
    "ok": true,
-   "detail": "srand(12345) -> 12345 (0.03s)"
+   "detail": "srand(12345) -> 12345 (0.02s)"
   },
   {
    "category": "随机数",
    "name": "randseed 查询",
    "ok": true,
-   "detail": "randseed() -> 12345 (0.02s)"
+   "detail": "randseed() -> 12345 (0.03s)"
   },
   {
    "category": "随机数",
    "name": "固定种子 rand(100) #1",
    "ok": true,
-   "detail": "rand(100) -> 80 (0.02s)"
+   "detail": "rand(100) -> 80 (0.03s)"
   },
   {
    "category": "随机数",
@@ -1251,25 +1251,211 @@
    "category": "随机数",
    "name": "sample 无放回",
    "ok": true,
-   "detail": "sample([1,2,3,4,5],3,false) -> [3, 1, 2] (0.04s)"
+   "detail": "sample([1,2,3,4,5],3,false) -> [3, 1, 2] (0.02s)"
   },
   {
    "category": "随机数",
    "name": "sample 加权有放回",
    "ok": true,
-   "detail": "sample([1,2,3],6,[1,2,3],true) -> [3, 2, 3, 3, 3, 1] (0.02s)"
+   "detail": "sample([1,2,3],6,[1,2,3],true) -> [3, 2, 3, 3, 3, 1] (0.01s)"
   },
   {
    "category": "随机数",
    "name": "固定种子 rand() 浮点",
    "ok": true,
-   "detail": "rand() -> 0.304905 (0.02s)"
+   "detail": "rand() -> 0.304905 (0.03s)"
+  },
+  {
+   "category": "正交多项式",
+   "name": "JacobiP P0",
+   "ok": true,
+   "detail": "JacobiP(0,0,0,x) -> 1 (0.02s)"
+  },
+  {
+   "category": "正交多项式",
+   "name": "JacobiP P1",
+   "ok": true,
+   "detail": "JacobiP(1,0,0,x) -> x (0.02s)"
+  },
+  {
+   "category": "正交多项式",
+   "name": "JacobiP P2 Legendre",
+   "ok": true,
+   "detail": "JacobiP(2,0,0,x) -> 3/2*x^2-1/2 (0.02s)"
+  },
+  {
+   "category": "正交多项式",
+   "name": "JacobiP 一般参数展开",
+   "ok": true,
+   "detail": "JacobiP(3,1,2,x) -> 21/2*x^3-7/2*x^2-7/2*x+1/2 (0.04s)"
+  },
+  {
+   "category": "正交多项式",
+   "name": "JacobiP 数值",
+   "ok": true,
+   "detail": "evalf(JacobiP(3,1,2,0.5)) -> -0.8125 (0.03s)"
+  },
+  {
+   "category": "正交多项式",
+   "name": "Gegenbauer C2^1",
+   "ok": true,
+   "detail": "Gegenbauer(2,1,x) -> 4*x^2-1 (0.03s)"
+  },
+  {
+   "category": "正交多项式",
+   "name": "Gegenbauer C3^2",
+   "ok": true,
+   "detail": "Gegenbauer(3,2,x) -> 32*x^3-12*x (0.04s)"
+  },
+  {
+   "category": "正交多项式",
+   "name": "Gegenbauer 数值",
+   "ok": true,
+   "detail": "evalf(Gegenbauer(3,2,0.5)) -> -2.0 (0.03s)"
+  },
+  {
+   "category": "概率分布",
+   "name": "logisticd 密度",
+   "ok": true,
+   "detail": "evalf(logisticd(0)) -> 0.25 (0.03s)"
+  },
+  {
+   "category": "概率分布",
+   "name": "logisticd 位置尺度",
+   "ok": true,
+   "detail": "evalf(logisticd(0,2,3)) -> 0.0747191 (0.03s)"
+  },
+  {
+   "category": "概率分布",
+   "name": "logisticd_cdf",
+   "ok": true,
+   "detail": "evalf(logisticd_cdf(0)) -> 0.5 (0.03s)"
+  },
+  {
+   "category": "概率分布",
+   "name": "logisticd_icdf",
+   "ok": true,
+   "detail": "evalf(logisticd_icdf(0.75)) -> 1.09861 (0.03s)"
+  },
+  {
+   "category": "概率分布",
+   "name": "lognormald 密度",
+   "ok": true,
+   "detail": "evalf(lognormald(1)) -> 0.398942 (0.02s)"
+  },
+  {
+   "category": "概率分布",
+   "name": "lognormald 参数",
+   "ok": true,
+   "detail": "evalf(lognormald(2,0.5,0.7)) -> 0.274315 (0.03s)"
+  },
+  {
+   "category": "概率分布",
+   "name": "lognormald_cdf",
+   "ok": true,
+   "detail": "evalf(lognormald_cdf(2,0.5,0.7)) -> 0.608697 (0.02s)"
+  },
+  {
+   "category": "概率分布",
+   "name": "lognormald_icdf",
+   "ok": true,
+   "detail": "evalf(lognormald_icdf(0.9)) -> 3.60222 (0.03s)"
+  },
+  {
+   "category": "特殊函数",
+   "name": "BesselJ(0.5,1)",
+   "ok": true,
+   "detail": "evalf(BesselJ(0.5,1)) -> 0.671397 (0.02s)"
+  },
+  {
+   "category": "特殊函数",
+   "name": "BesselJ(1.5,2)",
+   "ok": true,
+   "detail": "evalf(BesselJ(1.5,2)) -> 0.491294 (0.04s)"
+  },
+  {
+   "category": "特殊函数",
+   "name": "BesselJ(-0.5,1)",
+   "ok": true,
+   "detail": "evalf(BesselJ(-0.5,1)) -> 0.431099 (0.01s)"
+  },
+  {
+   "category": "特殊函数",
+   "name": "BesselY(0.5,1)",
+   "ok": true,
+   "detail": "evalf(BesselY(0.5,1)) -> -0.431099 (0.01s)"
+  },
+  {
+   "category": "特殊函数",
+   "name": "BesselY(1.5,2)",
+   "ok": true,
+   "detail": "evalf(BesselY(1.5,2)) -> -0.395623 (0.02s)"
+  },
+  {
+   "category": "特殊函数",
+   "name": "BesselI(0.5,1)",
+   "ok": true,
+   "detail": "evalf(BesselI(0.5,1)) -> 0.937675 (0.02s)"
+  },
+  {
+   "category": "特殊函数",
+   "name": "BesselI(-0.5,1)",
+   "ok": true,
+   "detail": "evalf(BesselI(-0.5,1)) -> 1.2312 (0.17s)"
+  },
+  {
+   "category": "特殊函数",
+   "name": "BesselK(0.5,1)",
+   "ok": true,
+   "detail": "evalf(BesselK(0.5,1)) -> 0.461069 (0.16s)"
+  },
+  {
+   "category": "特殊函数",
+   "name": "BesselK(1.5,1)",
+   "ok": true,
+   "detail": "evalf(BesselK(1.5,1)) -> 0.922137 (0.24s)"
+  },
+  {
+   "category": "特殊函数",
+   "name": "BesselK(2.5,2)",
+   "ok": true,
+   "detail": "evalf(BesselK(2.5,2)) -> 0.389798 (0.25s)"
+  },
+  {
+   "category": "高精度",
+   "name": "erf(1) 20位",
+   "ok": true,
+   "detail": "evalf(erf(1),20) -> 0.84270079294971486934 (0.04s)"
+  },
+  {
+   "category": "高精度",
+   "name": "erf(2) 20位",
+   "ok": true,
+   "detail": "evalf(erf(2),20) -> 0.99532226501895273416 (0.05s)"
+  },
+  {
+   "category": "高精度",
+   "name": "erfc(1) 20位",
+   "ok": true,
+   "detail": "evalf(erfc(1),20) -> 0.15729920705028513066 (0.04s)"
+  },
+  {
+   "category": "高精度",
+   "name": "erfc(3) 20位",
+   "ok": true,
+   "detail": "evalf(erfc(3),20) -> 0.000022090496998585441373 (0.09s)"
+  },
+  {
+   "category": "高精度",
+   "name": "erfc(-1) 20位",
+   "ok": true,
+   "detail": "evalf(erfc(-1),20) -> 1.8427007929497148693 (0.04s)"
   },
   {
    "category": "界面",
    "name": "设备端PNG截屏+压缩",
    "ok": true,
-   "detail": "PNG 2272B, base64 3160B (raw 307200B, 1/97), 0.11s"
+   "detail": "PNG 2274B, base64 3160B (raw 307200B, 1/97), 0.11s"
   },
   {
    "category": "界面",
@@ -1311,31 +1497,31 @@
    "category": "界面",
    "name": "Setup/Config 屏幕",
    "ok": true,
-   "detail": "diff_px=4888"
+   "detail": "diff_px=4835"
   },
   {
    "category": "界面",
    "name": "VARS 变量菜单",
    "ok": true,
-   "detail": "diff_px=7093"
+   "detail": "diff_px=7040"
   },
   {
    "category": "界面",
    "name": "MATH 命令目录",
    "ok": true,
-   "detail": "diff_px=7093"
+   "detail": "diff_px=7040"
   },
   {
    "category": "界面",
    "name": "CATALOG 全部命令",
    "ok": true,
-   "detail": "diff_px=7093"
+   "detail": "diff_px=7040"
   },
   {
    "category": "界面",
    "name": "矩阵模板",
    "ok": true,
-   "detail": "diff_px=9497"
+   "detail": "diff_px=9444"
   },
   {
    "category": "界面",
@@ -1347,37 +1533,61 @@
    "category": "界面",
    "name": "3D 曲面绘图 plot3d(主题底栏)",
    "ok": true,
-   "detail": "diff_px=25849, 彩色曲面px=23077, 底栏主题=True, 底栏标签更新=True, 颜色数=29"
+   "detail": "diff_px=25946, 彩色曲面px=22975, 底栏主题=True, 底栏标签更新=True, 颜色数=29"
   },
   {
    "category": "界面",
    "name": "3D 旋转/线框/缩放/重置/退出",
    "ok": true,
-   "detail": "rot=10793 wire=2371 zoom+=10979 zoom-=10979 axes=701 reset=0, 放大曲面px=28326, 底栏保持=True, 退出2+2=4"
+   "detail": "rot=11251 wire=2365 zoom+=11338 zoom-=11338 axes=956 reset=0, 放大曲面px=28210, 底栏保持=True, 退出2+2=4"
   },
   {
    "category": "界面",
    "name": "3D 参数曲面 plotparam3d(旋转/线框/重置)",
    "ok": true,
-   "detail": "彩色px=19817 底栏=True 旋转diff=5996 线框diff=2667 重置diff=0 退出2+2=4"
+   "detail": "彩色px=19614 底栏=True 旋转diff=6719 线框diff=2639 重置diff=0 退出2+2=4"
   },
   {
    "category": "界面",
    "name": "3D 隐式曲面 implicitplot3d(旋转/线框/重置)",
    "ok": true,
-   "detail": "彩色px=10338 底栏=True 旋转diff=3060 线框diff=3888 重置diff=0 退出2+2=4"
+   "detail": "彩色px=10265 底栏=True 旋转diff=3507 线框diff=3860 重置diff=0 退出2+2=4"
   },
   {
    "category": "界面",
    "name": "3D 等高线 plotcontour3d(旋转/粗细/重置)",
    "ok": true,
-   "detail": "彩色px=4230 底栏=True 旋转diff=8710 粗细diff=2508 重置diff=0 退出2+2=4"
+   "detail": "彩色px=4170 底栏=True 旋转diff=8886 粗细diff=2483 重置diff=0 退出2+2=4"
+  },
+  {
+   "category": "界面",
+   "name": "3D 填色等高线/色标/刻度与线框切换",
+   "ok": true,
+   "detail": "彩色px=21464 色标彩色px=1320 色标白框px=6975 左/下刻度墨迹=1082/237 线框diff=5564 旋转diff=13217 重置diff=0 退出=4"
   },
   {
    "category": "界面",
    "name": "3D 绘图 STO> 导出 PNG",
    "ok": true,
-   "detail": "提示区diff=411 底栏保持=True 退出后2+2=4 Studio列表截图=True"
+   "detail": "提示区diff=407 底栏保持=True 退出后2+2=4 Studio列表截图=True"
+  },
+  {
+   "category": "界面",
+   "name": "2D 参数/极坐标绘图(plotparam/plotpolar)",
+   "ok": true,
+   "detail": "参数diff=1612 墨迹=999 极坐标墨迹=1400 底栏=True/True"
+  },
+  {
+   "category": "界面",
+   "name": "2D 方向场与 ODE 曲线(plotfield/plotode)",
+   "ok": true,
+   "detail": "方向场diff=4016 墨迹=3365 解曲线墨迹=709 两图diff=4989 底栏=True/True 退出=4"
+  },
+  {
+   "category": "界面",
+   "name": "2D 绘图 STO> 导出 PNG",
+   "ok": true,
+   "detail": "STO后底栏保持=True 退出2+2=4 Studio列表截图=True"
   },
   {
    "category": "界面",
@@ -1419,7 +1629,7 @@
    "category": "数学输入",
    "name": "2D 幂输入 2^10",
    "ok": true,
-   "detail": "2^10 -> 1024 (0.42s)"
+   "detail": "2^10 -> 1024 (0.45s)"
   },
   {
    "category": "数学输入",
@@ -1437,25 +1647,25 @@
    "category": "Studio",
    "name": "Files 打开与返回",
    "ok": true,
-   "detail": "diff_px=16676, back_diff=0"
+   "detail": "diff_px=15759, back_diff=0"
   },
   {
    "category": "Studio",
    "name": "Examples 列表与查看",
    "ok": true,
-   "detail": "list_diff=17505, view_diff=11347, back_diff=0"
+   "detail": "list_diff=15957, view_diff=11293, back_diff=0"
   },
   {
    "category": "Studio",
    "name": "Settings 主题切换与还原",
    "ok": true,
-   "detail": "settings_diff=16567, dark=True, highcontrast=True, restore=True, back_diff=0"
+   "detail": "settings_diff=15391, dark=True, highcontrast=True, restore=True, back_diff=0"
   },
   {
    "category": "Studio",
    "name": "Reference 列表滚动选择",
    "ok": true,
-   "detail": "ref_diff=16219, selected_visible=True, detail_diff=8326, back_diff=0"
+   "detail": "ref_diff=14746, selected_visible=True, detail_diff=8326, back_diff=0"
   },
   {
    "category": "Studio",
@@ -1467,7 +1677,31 @@
    "category": "Studio",
    "name": "退出 KhiCAS 返回启动器",
    "ok": true,
-   "detail": "home_blue=True, diff_px=16948"
+   "detail": "home_blue=True, diff_px=16753"
+  },
+  {
+   "category": "Studio",
+   "name": "Graphest 隐式/不等式绘图与编辑",
+   "ok": true,
+   "detail": "初始白/橙=56309/792 diff_home=12159 编辑diff=6161 编辑白=17617 不等式绿/橙=7437/396 不等式diff=7373 底栏保持=True"
+  },
+  {
+   "category": "Studio",
+   "name": "Graphest 预设/缩放/平移/导出/退出",
+   "ok": true,
+   "detail": "预设diff=9394 缩放diff=2578 导出提示diff=5110 平移diff=2952 返回主屏选中Graphest=True 文件列表=True"
+  },
+  {
+   "category": "Studio",
+   "name": "Data 数值表格编辑/统计",
+   "ok": true,
+   "detail": "第二页选中Data=True 进入diff=11921 编辑diff=3699"
+  },
+  {
+   "category": "Studio",
+   "name": "Data CSV 保存/清空/重载/退出",
+   "ok": true,
+   "detail": "保存提示diff=739 清空diff=1308 重载diff=1480 退出仍选中Data=True 首页恢复=True"
   },
   {
    "category": "Studio",
@@ -1509,7 +1743,7 @@
    "category": "上位机助手",
    "name": "助手截屏预览",
    "ok": true,
-   "detail": "PNG 2603B 0.12s"
+   "detail": "PNG 2604B 0.12s"
   }
  ]
 }

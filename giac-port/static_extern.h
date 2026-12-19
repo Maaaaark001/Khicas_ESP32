@@ -1560,5 +1560,13 @@ extern const unary_function_ptr * const  at_expn;
 extern const unary_function_ptr * const  at_polylog;
 extern const unary_function_ptr * const  at_plotparam3d;
 extern const unary_function_ptr * const  at_plotcontour3d;
+extern const unary_function_ptr * const  at_JacobiP;
+extern const unary_function_ptr * const  at_Gegenbauer;
+extern const unary_function_ptr * const  at_logisticd;
+extern const unary_function_ptr * const  at_logisticd_cdf;
+extern const unary_function_ptr * const  at_logisticd_icdf;
+extern const unary_function_ptr * const  at_lognormald;
+extern const unary_function_ptr * const  at_lognormald_cdf;
+extern const unary_function_ptr * const  at_lognormald_icdf;
 }
 #endif // STATIC_EXTERN

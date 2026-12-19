@@ -304,6 +304,10 @@ def main():
     cur["sample"] = ('{"sample",0,9,13},', "at_sample,")
     cur.setdefault("randseed", ('{"randseed",0,9,13},', "at_randseed,"))
     cur.setdefault("randstate", ('{"randstate",0,9,13},', "at_randstate,"))
+    # _p47: paged Studio Data/Graph and additional distributions/polynomials.
+    for name in ("JacobiP", "Gegenbauer", "logisticd", "logisticd_cdf", "logisticd_icdf",
+                 "lognormald", "lognormald_cdf", "lognormald_icdf"):
+        cur.setdefault(name, ('{"%s",0,9,13},' % name, "at_%s," % name))
     # _p46: native 3D plotting additions (implicitplot3d is already in the full table).
     for name in ("plotparam3d", "plotcontour3d"):
         cur.setdefault(name, ('{"%s",0,9,13},' % name, "at_%s," % name))

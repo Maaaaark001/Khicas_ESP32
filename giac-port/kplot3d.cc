@@ -88,6 +88,16 @@ static void plot3d_make_contour_marker(const std::vector<double> & xs,const std:
   result=symbolic(at_pnt,gen(wrap,_PNT__VECT));
 }
 
+static void plot3d_make_filled_marker(int nx,int ny,int levels,const std::vector<double> & g,const double b[6],gen & result){
+  vecteur data; data.reserve((size_t)(10+g.size()));
+  data.push_back(string2gen("__plot3d__filled",false));
+  data.push_back(gen(nx)); data.push_back(gen(ny)); data.push_back(gen(levels));
+  for (int k=0;k<6;++k) data.push_back(gen(b[k]));
+  for (size_t i=0;i<g.size();++i) data.push_back(gen(std::isfinite(g[i])?g[i]:0.0));
+  vecteur wrap; wrap.push_back(gen(data,0)); wrap.push_back(gen(0));
+  result=symbolic(at_pnt,gen(wrap,_PNT__VECT));
+}
+
 static inline float plot3d_norm(double v,double lo,double hi){
   double r=hi-lo; if (!(r>0) || !std::isfinite(v)) return NAN;
   return (float)(2.0*(v-lo)/r-1.0);
@@ -101,7 +111,7 @@ bool plot3d_scene_from_marker(const gen & payload, Plot3DScene & s){
   if (tag.compare(0,10,"__plot3d__")!=0) return false;
   double b[6];
   int off=0, nv=0, nf=0, arity=4;
-  bool is_height=false, is_mesh=false, is_contour=false;
+  bool is_height=false, is_mesh=false, is_contour=false, is_filled=false;
   if (tag=="__plot3d__") {
     if (v.size()<9 || v[1].type!=_INT_ || v[2].type!=_INT_) return false;
     int nx=v[1].val, ny=v[2].val;
@@ -115,6 +125,12 @@ bool plot3d_scene_from_marker(const gen & payload, Plot3DScene & s){
     if (int(v.size())!=(int)(9+3*nv+arity*nf)) return false;
     for (int k=0;k<6;++k){ if (!plot3d_stored_number(v[3+k],b[k])) return false; }
     s.kind=(arity==4)?PLOT3D_PARAM:PLOT3D_IMPLICIT; s.nv=nv; s.levels=0; is_mesh=true; off=9;
+  } else if (tag=="__plot3d__filled") {
+    if (v[1].type!=_INT_ || v[2].type!=_INT_ || v[3].type!=_INT_) return false;
+    int nx=v[1].val, ny=v[2].val, levels=v[3].val;
+    if (nx<2 || ny<2 || nx>121 || ny>121 || levels<1 || int(v.size())!=10+nx*ny) return false;
+    for (int k=0;k<6;++k){ if (!plot3d_stored_number(v[4+k],b[k])) return false; }
+    s.kind=PLOT3D_FILLED; s.nv=nx*ny; s.levels=levels; nv=s.nv; is_filled=true; off=10;
   } else if (tag=="__plot3d__contour") {
     if (v[1].type!=_INT_ || v[2].type!=_INT_ || v[3].type!=_INT_) return false;
     nv=v[1].val; int ns=v[2].val, levels=v[3].val;
@@ -127,14 +143,14 @@ bool plot3d_scene_from_marker(const gen & payload, Plot3DScene & s){
   s.xmin=b[0]; s.xmax=b[1]; s.ymin=b[2]; s.ymax=b[3]; s.zmin=b[4]; s.zmax=b[5];
   s.vx.assign((size_t)nv,0.0f); s.vy.assign((size_t)nv,0.0f); s.vz.assign((size_t)nv,0.0f);
   s.faces.clear(); s.segments.clear();
-  if (is_height) {
-    int nx=v[1].val, ny=v[2].val;
+  if (is_height || is_filled) {
+    int nx=v[1].val, ny=v[2].val; int zoff=is_filled?10:9;
     for (int j=0;j<ny;++j){
       double y=s.ymin+(s.ymax-s.ymin)*double(j)/double(ny-1);
       for (int i=0;i<nx;++i){
         int id=j*nx+i; double z=0;
         double x=s.xmin+(s.xmax-s.xmin)*double(i)/double(nx-1);
-        if (!plot3d_stored_number(v[9+id],z)) { s.vx[id]=s.vy[id]=s.vz[id]=NAN; continue; }
+        if (!plot3d_stored_number(v[zoff+id],z)) { s.vx[id]=s.vy[id]=s.vz[id]=NAN; continue; }
         s.vx[id]=plot3d_norm(x,s.xmin,s.xmax); s.vy[id]=plot3d_norm(y,s.ymin,s.ymax); s.vz[id]=plot3d_norm(z,s.zmin,s.zmax);
       }
     }
@@ -493,7 +509,7 @@ static gen _plotcontour3d(const gen & args,const context * contextptr){
   gen xvar(x__IDNT_e), yvar(y__IDNT_e);
   double xmin=-3,xmax=3,ymin=-3,ymax=3,zmin=0,zmax=0;
   bool have_x=false,have_y=false,have_z=false;
-  int nx=31,ny=31,levels=10;
+  int nx=31,ny=31,levels=10; bool fill=false;
   if (v.size()>=5){ double a,b,c,d; if(plot3d_numeric(v[1],a,contextptr)&&plot3d_numeric(v[2],b,contextptr)&&plot3d_numeric(v[3],c,contextptr)&&plot3d_numeric(v[4],d,contextptr)){ xmin=a;xmax=b;ymin=c;ymax=d;have_x=have_y=true; } }
   for (int i=1;i<int(v.size());++i){
     const gen & vi=v[i];
@@ -507,6 +523,7 @@ static gen _plotcontour3d(const gen & args,const context * contextptr){
           if (name && strcmp(name,"nx")==0){ if(plot3d_numeric(val,d,contextptr) && d>=5 && d<=61){ nx=int(d+0.5); } continue; }
           if (name && strcmp(name,"ny")==0){ if(plot3d_numeric(val,d,contextptr) && d>=5 && d<=61){ ny=int(d+0.5); } continue; }
           if (name && (strcmp(name,"levels")==0 || strcmp(name,"contours")==0)){ if(plot3d_numeric(val,d,contextptr) && d>=2 && d<=32){ levels=int(d+0.5); } continue; }
+          if (name && (strcmp(name,"fill")==0 || strcmp(name,"filled")==0)){ if(plot3d_numeric(val,d,contextptr)) fill=(d!=0); continue; }
           if (plot3d_range(val,a,b,contextptr)){
             if (name && strcmp(name,"z")==0){ zmin=a; zmax=b; have_z=true; }
             else if (!have_x || (name && strcmp(name,"x")==0)){ xvar=opt; xmin=a; xmax=b; have_x=true; }
@@ -529,6 +546,7 @@ static gen _plotcontour3d(const gen & args,const context * contextptr){
   }
   if (nvalid<4) return gensizeerr("plotcontour3d: expression is not real/numeric on the grid");
   if (!have_z || !(zmin<zmax)){ double span=zhi-zlo; if(!(span>0)) span=1; zmin=zlo; zmax=zhi; if(!(zmax>zmin)){ zmin-=0.5; zmax+=0.5; } }
+  if (fill){ double b[6]={xmin,xmax,ymin,ymax,zmin,zmax}; gen result; plot3d_make_filled_marker(nx,ny,levels,g,b,result); return result; }
   std::vector<double> rx,ry,rz; std::vector<int> segs;
   for (int lev=0;lev<levels;++lev){
     double L=zmin+(zmax-zmin)*(double(lev)+0.5)/double(levels);

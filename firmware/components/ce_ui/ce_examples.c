@@ -44,6 +44,18 @@ static const example_t k_examples[] = {
 	{{"pyvars", "py", "Python variables", "Python",
 	  "Assign a and b, then compute a**b"},
 	 "# Python-style variables and power\na=2\nb=3\na**b\n"},
+	{{"field", "xw", "ODE direction field", "Differential equations",
+	  "Direction field of y' = y - x"},
+	 "// Direction field of y' = y - x\nplotfield(y-x,[x,y])\n"},
+	{{"filled", "xw", "Filled 3D contours", "Graphics",
+	  "Color-filled elevation bands with colorbar"},
+	 "// Filled contours with colorbar and ticks\nplotcontour3d(sin(x)*cos(y),x=-3..3,y=-3..3,levels=8,fill=1,grid=25)\n"},
+	{{"random", "xw", "Random permutation", "Probability",
+	  "Seed, permutation and sample without replacement"},
+	 "// Reproducible random permutation and sample\nsrand(12345)\nrandperm(6)\nsample([2,4,6,8],2,false)\n"},
+	{{"hprec", "xw", "Complex high precision", "Numerics",
+	  "Complex LambertW to 20 significant digits"},
+	 "// Complex LambertW to 20 significant digits\nevalf(LambertW(-1/2),20)\n"},
 };
 
 #define EXAMPLE_COUNT ((int) (sizeof k_examples / sizeof k_examples[0]))

@@ -26,7 +26,7 @@ foreach(f
     kidentificateur kifactor kintg kintgab klin kmaple kmisc kmodfactor kmodpoly
     kdisplay kmoyal kpermu kplot kplot3d kprog krisch krpn kseries ksolve ksubst ksym2poly
     ksymbolic kthreaded kti89 kunary kusual kvecteur kglobal khighprec quater tinymt32
-    kcephes_more klsq)
+    kcephes_more klsq kp47)
   list(APPEND srcs "${root}/giac-port/${f}.cc")
 endforeach()
 # Trimmed Netlib Cephes: real double Airy Ai/Bi and integer-order Bessel.
@@ -95,5 +95,6 @@ target_link_options(${COMPONENT_LIB} INTERFACE -flto -flto=4)
 # GCC 15.2 Xtensa ICE workaround: with -flto, the stable_sort template copy in
 # kseries.cc crashes the IRA pass after IPA-SRA clamps it
 # (__merge_sort_with_buffer.isra). Keep LTO but suppress IPA-SRA for this unit.
+# GCC 15.2 LTO also intermittently ICEs here in tri_rlvarx (RTL IRA); keep this unit as a regular object.
 set_source_files_properties("${root}/giac-port/kseries.cc"
-  PROPERTIES COMPILE_OPTIONS "-fno-ipa-sra")
+  PROPERTIES COMPILE_OPTIONS "-fno-lto;-fno-ipa-sra")

@@ -6,7 +6,7 @@
 namespace giac {
 // Unified scene for the native ESP32 3D renderer.  Coordinates are stored
 // normalised to [-1,1]; height-field markers from _p45 are still accepted.
-enum Plot3DKind { PLOT3D_HEIGHT=0, PLOT3D_PARAM=1, PLOT3D_IMPLICIT=2, PLOT3D_CONTOUR=3 };
+enum Plot3DKind { PLOT3D_HEIGHT=0, PLOT3D_PARAM=1, PLOT3D_IMPLICIT=2, PLOT3D_CONTOUR=3, PLOT3D_FILLED=4 };
 struct Plot3DScene {
   int kind;
   int nv;

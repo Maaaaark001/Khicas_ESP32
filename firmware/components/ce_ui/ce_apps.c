@@ -107,11 +107,11 @@ static int draw_wrapped(int x, int y, int cols, int line_h, int fg, int bg,
 /* ------------------------------------------------------------------------- */
 
 enum { APP_CALC, APP_FILES, APP_EXAMPLES, APP_REFERENCE, APP_SETTINGS,
-       APP_THEME, APP_SYSTEM, APP_HELP, APP_COUNT };
+       APP_THEME, APP_SYSTEM, APP_HELP, APP_GRAPHEST, APP_DATA, APP_COUNT };
 
 static const char *k_app_names[APP_COUNT] = {
 	"Calculator", "Files", "Examples", "Reference",
-	"Settings", "Themes", "System", "Help"
+	"Settings", "Themes", "System", "Help", "Graphest", "Data"
 };
 
 static int app_accent(int app)
@@ -124,6 +124,8 @@ static int app_accent(int app)
 	case APP_SETTINGS: return C_MUTED;
 	case APP_THEME: return C_YELLOW;
 	case APP_SYSTEM: return C_RED;
+	case APP_GRAPHEST: return C_CYAN;
+	case APP_DATA: return C_ORANGE;
 	default: return C_BLUE;
 	}
 }
@@ -201,6 +203,26 @@ static void icon_help(int cx, int cy, int c, int a)
 	ui_text_center(cx, cy - 6, 2, a, -1, "?");
 }
 
+static void icon_graphest(int cx, int cy, int c, int a)
+{
+	ui_frame(cx - 15, cy - 12, 30, 24, c, 1);
+	for (int i = -12; i <= 12; i++) {
+		int yy = (int)(6.0 * sin((i + 12) * 3.14159265 / 9.0));
+		if (yy < -10) yy = -10;
+		if (yy > 10) yy = 10;
+		ui_fill_rect(cx + i, cy + yy, 2, 2, a);
+	}
+}
+
+static void icon_data(int cx, int cy, int c, int a)
+{
+	ui_frame(cx - 15, cy - 11, 30, 22, c, 1);
+	for (int i = 0; i < 3; i++) ui_fill_rect(cx - 15, cy - 5 + i * 5, 30, 1, c);
+	for (int i = 0; i < 4; i++) ui_fill_rect(cx - 9 + i * 6, cy - 11, 1, 22, c);
+	ui_fill_rect(cx - 14, cy - 4, 5, 4, a);
+	ui_fill_rect(cx - 2, cy + 1, 5, 4, a);
+}
+
 static void draw_app_icon(int app, int cx, int cy, int fg, int accent)
 {
 	switch (app) {
@@ -211,6 +233,8 @@ static void draw_app_icon(int app, int cx, int cy, int fg, int accent)
 	case APP_SETTINGS: icon_settings(cx, cy, fg, accent); break;
 	case APP_THEME: icon_themes(cx, cy, fg, accent); break;
 	case APP_SYSTEM: icon_system(cx, cy, fg, accent); break;
+	case APP_GRAPHEST: icon_graphest(cx, cy, fg, accent); break;
+	case APP_DATA: icon_data(cx, cy, fg, accent); break;
 	default: icon_help(cx, cy, fg, accent); break;
 	}
 }
@@ -221,6 +245,8 @@ static bool reference_run(void);
 static void settings_run(void);
 static void system_run(void);
 static void help_run(void);
+extern void graphest_run(void);
+extern void table_run(void);
 
 static void greeting_str(char *buf, size_t cap)
 {
@@ -235,6 +261,7 @@ static void greeting_str(char *buf, size_t cap)
 }
 
 static int s_home_sel;
+static int s_home_page;
 
 static void home_draw(void)
 {
@@ -250,10 +277,17 @@ static void home_draw(void)
 	ui_text_right(310, 43, 1, C_MUTED, C_BG, date);
 	ui_fill_rect(10, 57, 36, 2, C_BLUE);
 
-	for (int i = 0; i < APP_COUNT; i++) {
-		int col = i % 4, row = i / 4;
-		int x = 7 + col * 78, y = 63 + row * 74;
-		int w = 72, h = 68;
+	int first = s_home_page * 9;
+	char pagebuf[20];
+	snprintf(pagebuf, sizeof pagebuf, "%d/%d %s", s_home_page + 1, (APP_COUNT + 8) / 9,
+	         s_home_page == 0 ? "PgDn" : "PgUp");
+	ui_text(160, 41, 1, C_MUTED, C_BG, pagebuf);
+	for (int slot = 0; slot < 9; slot++) {
+		int i = first + slot;
+		if (i >= APP_COUNT) break;
+		int col = slot % 3, row = slot / 3;
+		int x = 10 + col * 102, y = 60 + row * 49;
+		int w = 96, h = 46;
 		bool sel = i == s_home_sel;
 		if (sel) {
 			ui_fill_round_rect(x, y, w, h, 8, C_BLUE);
@@ -263,8 +297,8 @@ static void home_draw(void)
 		}
 		int fg = sel ? C_BG : C_FG;
 		int accent = sel ? C_BLUE : app_accent(i);
-		draw_app_icon(i, x + w / 2, y + 27, fg, accent);
-		ui_text_center(x + w / 2, y + 51, 1, fg, sel ? C_BLUE : C_SURFACE, k_app_names[i]);
+		draw_app_icon(i, x + w / 2, y + 16, fg, accent);
+		ui_text_center(x + w / 2, y + 33, 1, fg, sel ? C_BLUE : C_SURFACE, k_app_names[i]);
 	}
 	draw_softbar("Calc", "Files", "Exmpl", "Ref", "Set");
 }
@@ -278,10 +312,17 @@ static bool home_run(void)
 		ce_screen_flush();
 		int k = ui_wait_key_clock(1000);
 		if (k < 0) continue;
-		if (k == KEY_CTRL_LEFT) s_home_sel = (s_home_sel % 4 == 0) ? s_home_sel + 3 : s_home_sel - 1;
-		else if (k == KEY_CTRL_RIGHT) s_home_sel = (s_home_sel % 4 == 3) ? s_home_sel - 3 : s_home_sel + 1;
-		else if (k == KEY_CTRL_UP) s_home_sel = (s_home_sel + 4) % APP_COUNT;
-		else if (k == KEY_CTRL_DOWN) s_home_sel = (s_home_sel + 4) % APP_COUNT;
+		else if (k == KEY_CTRL_PAGEDOWN && s_home_page == 0) { s_home_page = 1; s_home_sel = 9; }
+		else if (k == KEY_CTRL_PAGEUP && s_home_page > 0) { s_home_page = 0; s_home_sel = 0; }
+		else if (k == KEY_CTRL_LEFT || k == KEY_CTRL_RIGHT || k == KEY_CTRL_UP || k == KEY_CTRL_DOWN) {
+			int first = s_home_page * 9; int n = APP_COUNT - first; if (n > 9) n = 9;
+			int slot = s_home_sel - first; int col = slot % 3, row = slot / 3, rows = (n + 2) / 3;
+			if (k == KEY_CTRL_LEFT) col = (col + 2) % 3;
+			else if (k == KEY_CTRL_RIGHT) col = (col + 1) % 3;
+			else if (k == KEY_CTRL_UP) row = (row + rows - 1) % rows;
+			else row = (row + 1) % rows;
+			int ns = row * 3 + col; if (ns >= n) ns = n - 1; s_home_sel = first + ns;
+		}
 		else if (key_enter(k) || k == KEY_CTRL_F1) {
 			if (key_enter(k)) {
 				switch (s_home_sel) {
@@ -293,6 +334,8 @@ static bool home_run(void)
 				case APP_THEME: ce_ui_set_theme((ce_ui_theme() + 1) % CE_THEME_COUNT); break;
 				case APP_SYSTEM: system_run(); break;
 				case APP_HELP: help_run(); break;
+				case APP_GRAPHEST: graphest_run(); break;
+				case APP_DATA: table_run(); break;
 				}
 				if (s_launch_requested) return true;
 			} else {
