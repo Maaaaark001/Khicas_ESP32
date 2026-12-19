@@ -1558,5 +1558,7 @@ extern const unary_function_ptr * const  at_JacobiSN;
 extern const unary_function_ptr * const  at_Shi;
 extern const unary_function_ptr * const  at_expn;
 extern const unary_function_ptr * const  at_polylog;
+extern const unary_function_ptr * const  at_plotparam3d;
+extern const unary_function_ptr * const  at_plotcontour3d;
 }
 #endif // STATIC_EXTERN

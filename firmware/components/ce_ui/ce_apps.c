@@ -480,6 +480,7 @@ static int file_ext_color(const char *ext)
 	if (strcmp(ext, "xw") == 0) return C_BLUE;
 	if (strcmp(ext, "py") == 0) return C_GREEN;
 	if (strcmp(ext, "tab") == 0) return C_YELLOW;
+	if (strcmp(ext, "png") == 0) return C_BLUE;
 	return C_MUTED;
 }
 
@@ -561,6 +562,14 @@ static void view_file(int idx)
 {
 	char title[40];
 	snprintf(title, sizeof title, "%.*s", 38, s_files.disp[idx]);
+	if (strcmp(s_files.ext[idx], "png") == 0) {
+		char msg[320];
+		snprintf(msg, sizeof msg,
+		         "PNG image (320x240)\n\nFile: /storage/%s\nSize: %llu bytes\n\nExported by the KhiCAS 3D viewer (STO> saves the current view). Copy the file from the storage partition to a PC to view or archive the picture.\n\nPress F5 or EXIT to return.",
+		         s_files.raw[idx], (unsigned long long) s_files.size[idx]);
+		pager_run(title, msg);
+		return;
+	}
 	read_file_text(s_files.raw[idx], s_file_text, sizeof s_file_text);
 	pager_run(title, s_file_text);
 }

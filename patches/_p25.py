@@ -304,6 +304,9 @@ def main():
     cur["sample"] = ('{"sample",0,9,13},', "at_sample,")
     cur.setdefault("randseed", ('{"randseed",0,9,13},', "at_randseed,"))
     cur.setdefault("randstate", ('{"randstate",0,9,13},', "at_randstate,"))
+    # _p46: native 3D plotting additions (implicitplot3d is already in the full table).
+    for name in ("plotparam3d", "plotcontour3d"):
+        cur.setdefault(name, ('{"%s",0,9,13},' % name, "at_%s," % name))
     # Cephes misc/ellf commands added by _p42 (Si/Ci/Ei already exist in the full table).
     for name in ("FresnelC", "FresnelS", "Shi", "Chi", "Dawson", "expn", "polylog",
                  "EllipticK", "EllipticE", "EllipticF",

@@ -118,6 +118,11 @@ int ce_screen_canary_check(void);
  * "#KPNGEND". Bound to Ctrl-], which KhiCAS leaves alone. */
 void ce_screen_dump(void);
 
+/* Encode the current 320x240 framebuffer as a palette PNG and write it to a
+ * mounted path (for example /storage/plot3d.png). Returns the PNG byte count,
+ * or a negative error code. Used by the native 3D viewer's STO> shortcut. */
+int ce_screen_export_png(const char *path, unsigned *out_size);
+
 /* Serialize access to stdout between the screenshot dump (input task) and the
  * evaluation result mirror (KhiCAS task). */
 void ce_serial_lock(void);

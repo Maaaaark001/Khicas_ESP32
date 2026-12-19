@@ -218,6 +218,20 @@ CASES = [
     ("plot3d(x^2+y^2,x=-1..1,y=-1..1)[1][1]", "21"),
     ("plot3d(x^2+y^2,x=-1..1,y=-1..1)[1][2]", "21"),
     ("plot3d(x^2+y^2,x=-1..1,y=-1..1)[1][3]", "-1.0"),
+    # _p46 generalized 3D scenes: parametric mesh, implicit isosurface, contour curves and plot3d overloads.
+    ("plotparam3d([cos(u)*cos(v),sin(u)*cos(v),sin(v)],u=-pi..pi,v=-pi/2..pi/2,grid=9)[1][1]", "81"),
+    ("plotparam3d([cos(u)*cos(v),sin(u)*cos(v),sin(v)],u=-pi..pi,v=-pi/2..pi/2,grid=9)[1][2]", "64"),
+    ("plotparam3d([u,v,u^2-v^2],u=-1..1,v=-1..1,grid=9)[1][1]", "81"),
+    ("implicitplot3d(x^2+y^2+z^2-1,x=-1.5..1.5,y=-1.5..1.5,z=-1.5..1.5,grid=9)[1][1]", "386"),
+    ("implicitplot3d(x^2+y^2+z^2-1,x=-1.5..1.5,y=-1.5..1.5,z=-1.5..1.5,grid=9)[1][2]", "768"),
+    ("implicitplot3d(x^2+y^2+z^2=1,x=-1.5..1.5,y=-1.5..1.5,z=-1.5..1.5,grid=9)[1][2]", "768"),
+    ("plotcontour3d(sin(x)*cos(y),x=-3..3,y=-3..3,levels=6,grid=15)[1][1]", "448"),
+    ("plotcontour3d(sin(x)*cos(y),x=-3..3,y=-3..3,levels=6,grid=15)[1][2]", "224"),
+    ("plotcontour3d(sin(x)*cos(y),x=-3..3,y=-3..3,levels=6,grid=15)[1][3]", "6"),
+    ("plotcontour3d(sin(x)*cos(y),x=-3..3,y=-3..3,levels=2,grid=6)[1][10]", "0.517415"),
+    ("plot3d([cos(u)*cos(v),sin(u)*cos(v),sin(v)],u=-pi..pi,v=-pi/2..pi/2,grid=7)[1][1]", "49"),
+    ("plot3d(x^2+y^2+z^2=1,x=-1.5..1.5,y=-1.5..1.5,z=-1.5..1.5,grid=7)[1][2]", "360"),
+    ("type(plotcontour3d(sin(x)*cos(y),x=-3..3,y=-3..3,grid=9))", "algebraic"),
 ]
 
 SEQUENCES = [

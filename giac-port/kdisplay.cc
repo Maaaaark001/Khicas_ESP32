@@ -26,6 +26,9 @@
 #include "main.h"
 #include "file.h"
 #include <sys/lcd.h>
+#ifdef ESP32_PORT
+#include "ce_port.h"
+#endif
 
 // _p38.py: keep graphs above the 20 px themed softkey bar (y=220..239)
 #define KHICAS_PLOT_HEIGHT (LCD_HEIGHT_PX - STATUS_AREA_PX - 20)
@@ -5510,7 +5513,8 @@ void displaygraph(const giac::gen & ge,char ** thumb){
   }
 
   namespace {
-    struct Plot3DQuad { int a,b,c,d; float depth; float t; float light; };
+    struct Plot3DFace { int a,b,c,d; int arity; float depth; float t; float light; };
+    struct Plot3DSeg { int a,b; float depth; float t; };
     static inline float p3_clampf(float v,float lo,float hi){ return v<lo?lo:(v>hi?hi:v); }
     static inline int p3_clampi(int v,int lo,int hi){ return v<lo?lo:(v>hi?hi:v); }
     static int p3_color(float t,float light){
@@ -5541,6 +5545,9 @@ void displaygraph(const giac::gen & ge,char ** thumb){
         if (e2<dx){ err+=dx; y0+=sy; }
       }
     }
+    static void p3_thickline(int x0,int y0,int x1,int y1,int c){
+      p3_line(x0,y0,x1,y1,c); p3_line(x0+1,y0,x1+1,y1,c); p3_line(x0,y0+1,x1,y1+1,c);
+    }
     static void p3_tri(float x0,float y0,float x1,float y1,float x2,float y2,int c){
       float ys[3]={y0,y1,y2};
       int ymin=int(std::floor(std::min(ys[0],std::min(ys[1],ys[2]))));
@@ -5568,16 +5575,22 @@ void displaygraph(const giac::gen & ge,char ** thumb){
 
   void displaygraph3d(const giac::gen & payload,char ** thumb){
     giac::Plot3DScene s;
-    if (!giac::plot3d_scene_from_marker(payload,s)) return;
-    const int nx=s.nx, ny=s.ny;
-    const size_t N=(size_t)nx*(size_t)ny;
-    std::vector<float> px(N), py(N), pz(N), vx(N), vy(N), vz(N);
-    std::vector<Plot3DQuad> quads;
-    quads.reserve((size_t)(nx-1)*(size_t)(ny-1));
+    if (!giac::plot3d_scene_from_marker(payload,s) || s.nv<2) return;
+    const int nv=s.nv;
+    std::vector<float> px(nv), py(nv), pz(nv);
+    std::vector<Plot3DFace> faces;
+    std::vector<Plot3DSeg> segs;
+    faces.reserve(s.faces.size()/3+1);
+    segs.reserve(s.segments.size()/2);
     float yaw=-0.62f, pitch=0.52f, zoom=1.0f;
-    bool show_axes=true, show_edges=true;
+    bool show_edges=(s.kind==giac::PLOT3D_CONTOUR)?true:(s.kind!=giac::PLOT3D_IMPLICIT);
+    bool show_axes=true;
+    char notice[80]; notice[0]=0;
     // Cache the themed softkey labels once; ce_ui's overlay redraws the bar after every flush.
-    os_draw_string_small(0,C58,COLOR_BLACK,COLOR_SELECTED,"Wire|Zoom +|Zoom -|Axes|Reset",false);
+    char soft[80];
+    const char * f1label=(s.kind==giac::PLOT3D_CONTOUR)?"Thick":"Wire";
+    std::snprintf(soft,sizeof(soft),"%s|Zoom +|Zoom -|Axes|Reset",f1label);
+    os_draw_string_small(0,C58,COLOR_BLACK,COLOR_SELECTED,soft,false);
     int save_clip=clip_ymin;
     clip_ymin=STATUS_AREA_PX;
     for (;;){
@@ -5585,51 +5598,53 @@ void displaygraph(const giac::gen & ge,char ** thumb){
       float cyaw=std::cos(yaw), syaw=std::sin(yaw), cp=std::cos(pitch), sp=std::sin(pitch);
       float cx=LCD_WIDTH_PX*0.5f, cy=STATUS_AREA_PX+KHICAS_PLOT_HEIGHT*0.5f+2.0f;
       float scale=KHICAS_PLOT_HEIGHT*0.43f*zoom;
-      float sxr=s.xmax-s.xmin, syr=s.ymax-s.ymin, szr=s.zmax-s.zmin;
-      if (!(sxr>0)) sxr=1; if (!(syr>0)) syr=1; if (!(szr>0)) szr=1;
-      for (int j=0;j<ny;++j){
-        double y=s.ymin+(s.ymax-s.ymin)*double(j)/double(ny-1);
-        for (int i=0;i<nx;++i){
-          size_t id=(size_t)j*nx+i;
-          double z=s.z[id];
-          if (!std::isfinite(z)){ px[id]=NAN; py[id]=NAN; pz[id]=NAN; vx[id]=vy[id]=vz[id]=0; continue; }
-          double x=s.xmin+(s.xmax-s.xmin)*double(i)/double(nx-1);
-          float X=float(2.0*(x-s.xmin)/sxr-1.0);
-          float Y=float(2.0*(y-s.ymin)/syr-1.0);
-          float Z=p3_clampf(float(2.0*(z-s.zmin)/szr-1.0),-1.05f,1.05f);
-          vx[id]=X; vy[id]=Y; vz[id]=Z;
-          float x1=cyaw*X-syaw*Y, y1=syaw*X+cyaw*Y;
-          float y2=cp*y1-sp*Z, z2=sp*y1+cp*Z;
-          px[id]=cx+scale*x1; py[id]=cy-scale*y2; pz[id]=z2;
-        }
+      for (int id=0;id<nv;++id){
+        float X=s.vx[id], Y=s.vy[id], Z=s.vz[id];
+        if (!std::isfinite(X) || !std::isfinite(Y) || !std::isfinite(Z)){ px[id]=py[id]=pz[id]=NAN; continue; }
+        float x1=cyaw*X-syaw*Y, y1=syaw*X+cyaw*Y;
+        float y2=cp*y1+sp*Z, z2=-sp*y1+cp*Z;
+        px[id]=cx+scale*x1; py[id]=cy-scale*y2; pz[id]=z2;
       }
-      quads.clear();
-      for (int j=0;j<ny-1;++j){
-        for (int i=0;i<nx-1;++i){
-          int a=j*nx+i, b=j*nx+i+1, c=(j+1)*nx+i+1, d=(j+1)*nx+i;
-          if (!std::isfinite(pz[a]) || !std::isfinite(pz[b]) || !std::isfinite(pz[c]) || !std::isfinite(pz[d])) continue;
-          float dX=vx[b]-vx[a], dY=vy[d]-vy[a];
-          float dzdx=vz[b]-vz[a], dzdy=vz[d]-vz[a];
-          float nwx=-dzdx*dY, nwy=-dX*dzdy, nwz=dX*dY;
+      if (s.kind==giac::PLOT3D_CONTOUR){
+        segs.clear();
+        for (size_t k=0;k+1<s.segments.size();k+=2){
+          int a=s.segments[k], b=s.segments[k+1];
+          if (a<0||b<0||a>=nv||b>=nv) continue;
+          if (!std::isfinite(pz[a])||!std::isfinite(pz[b])) continue;
+          Plot3DSeg q; q.a=a; q.b=b; q.depth=0.5f*(pz[a]+pz[b]); q.t=0.5f*(0.5f*(s.vz[a]+s.vz[b])+1.0f);
+          segs.push_back(q);
+        }
+        std::sort(segs.begin(),segs.end(),[](const Plot3DSeg & a,const Plot3DSeg & b){ return a.depth<b.depth; });
+      } else {
+        faces.clear();
+        int arity=(s.kind==giac::PLOT3D_IMPLICIT)?3:4;
+        size_t nf=s.faces.size()/(size_t)arity;
+        for (size_t fi=0;fi<nf;++fi){
+          int a=s.faces[fi*arity], b=s.faces[fi*arity+1], c=s.faces[fi*arity+2];
+          int d=(arity==4)?s.faces[fi*arity+3]:c;
+          if (a<0||b<0||c<0||d<0||a>=nv||b>=nv||c>=nv||d>=nv) continue;
+          if (!std::isfinite(pz[a])||!std::isfinite(pz[b])||!std::isfinite(pz[c])||!std::isfinite(pz[d])) continue;
+          float ux=s.vx[b]-s.vx[a], uy=s.vy[b]-s.vy[a], uz=s.vz[b]-s.vz[a];
+          float wx=(arity==4?s.vx[d]:s.vx[c])-s.vx[a], wy=(arity==4?s.vy[d]:s.vy[c])-s.vy[a], wz=(arity==4?s.vz[d]:s.vz[c])-s.vz[a];
+          float nwx=uy*wz-uz*wy, nwy=uz*wx-ux*wz, nwz=ux*wy-uy*wx;
           float nl=std::sqrt(nwx*nwx+nwy*nwy+nwz*nwz); if (nl<1.0e-12f){ nwx=0; nwy=0; nwz=1; } else { nwx/=nl; nwy/=nl; nwz/=nl; }
           float nx1=cyaw*nwx-syaw*nwy, ny1=syaw*nwx+cyaw*nwy;
-          float ny2=cp*ny1-sp*nwz, nz2=sp*ny1+cp*nwz;
-          float ndl=nx1*(-0.35f)+ny2*0.45f+nz2*0.82f; if (ndl<0) ndl=0; if (ndl>1) ndl=1;
-          Plot3DQuad q; q.a=a; q.b=b; q.c=c; q.d=d;
+          float ny2=cp*ny1+sp*nwz, nz2=-sp*ny1+cp*nwz;
+          float ndl=std::fabs(nx1*(-0.35f)+ny2*0.45f+nz2*0.82f); if (ndl>1) ndl=1;
+          Plot3DFace q; q.a=a; q.b=b; q.c=c; q.d=d; q.arity=arity;
           q.depth=(pz[a]+pz[b]+pz[c]+pz[d])*0.25f;
-          q.t=0.5f*((vz[a]+vz[b]+vz[c]+vz[d])*0.25f+1.0f);
-          q.light=0.22f+0.78f*ndl;
-          quads.push_back(q);
+          q.t=0.5f*((s.vz[a]+s.vz[b]+s.vz[c]+s.vz[d])*0.25f+1.0f);
+          q.light=(s.kind==giac::PLOT3D_IMPLICIT?0.55f:0.22f)+(s.kind==giac::PLOT3D_IMPLICIT?0.45f:0.78f)*ndl;
+          faces.push_back(q);
         }
+        std::sort(faces.begin(),faces.end(),[](const Plot3DFace & a,const Plot3DFace & b){ return a.depth<b.depth; });
       }
-      std::sort(quads.begin(),quads.end(),[](const Plot3DQuad & a,const Plot3DQuad & b){ return a.depth<b.depth; });
       auto proj=[&](float X,float Y,float Z,float & ox,float & oy){
         float x1=cyaw*X-syaw*Y, y1=syaw*X+cyaw*Y;
-        float y2=cp*y1-sp*Z;
+        float y2=cp*y1+sp*Z;
         ox=cx+scale*x1; oy=cy-scale*y2;
       };
       if (show_axes){
-        // Subtle bounding cube for depth cues.
         const float E=1.0f; float c[8][2];
         for (int k=0;k<8;++k){ float X=(k&1)?E:-E, Y=(k&2)?E:-E, Z=(k&4)?E:-E; proj(X,Y,Z,c[k][0],c[k][1]); }
         const int edges[12][2]={{0,1},{2,3},{4,5},{6,7},{0,2},{1,3},{4,6},{5,7},{0,4},{1,5},{2,6},{3,7}};
@@ -5640,17 +5655,28 @@ void displaygraph(const giac::gen & ge,char ** thumb){
         proj(-E,E,-E,b[0],b[1]); p3_line(int(o[0]),int(o[1]),int(b[0]),int(b[1]),0x07E0);
         proj(-E,-E,E,d[0],d[1]); p3_line(int(o[0]),int(o[1]),int(d[0]),int(d[1]),0x001F);
       }
-      for (size_t qi=0;qi<quads.size();++qi){
-        const Plot3DQuad & q=quads[qi];
-        int col=p3_color(q.t,q.light);
-        p3_tri(px[q.a],py[q.a],px[q.b],py[q.b],px[q.c],py[q.c],col);
-        p3_tri(px[q.a],py[q.a],px[q.c],py[q.c],px[q.d],py[q.d],col);
-        if (show_edges){
-          int ec=p3_color(q.t,q.light*0.45f);
-          p3_line(int(px[q.a]),int(py[q.a]),int(px[q.b]),int(py[q.b]),ec);
-          p3_line(int(px[q.b]),int(py[q.b]),int(px[q.c]),int(py[q.c]),ec);
-          p3_line(int(px[q.c]),int(py[q.c]),int(px[q.d]),int(py[q.d]),ec);
-          p3_line(int(px[q.d]),int(py[q.d]),int(px[q.a]),int(py[q.a]),ec);
+      if (s.kind==giac::PLOT3D_CONTOUR){
+        for (size_t qi=0;qi<segs.size();++qi){
+          const Plot3DSeg & q=segs[qi];
+          int col=p3_color(q.t,0.88f);
+          if (show_edges) p3_thickline(int(px[q.a]),int(py[q.a]),int(px[q.b]),int(py[q.b]),col);
+          else p3_line(int(px[q.a]),int(py[q.a]),int(px[q.b]),int(py[q.b]),col);
+        }
+      } else {
+        for (size_t qi=0;qi<faces.size();++qi){
+          const Plot3DFace & q=faces[qi];
+          int col=p3_color(q.t,q.light);
+          p3_tri(px[q.a],py[q.a],px[q.b],py[q.b],px[q.c],py[q.c],col);
+          if (q.arity==4) p3_tri(px[q.a],py[q.a],px[q.c],py[q.c],px[q.d],py[q.d],col);
+          if (show_edges){
+            int ec=p3_color(q.t,q.light*0.45f);
+            p3_line(int(px[q.a]),int(py[q.a]),int(px[q.b]),int(py[q.b]),ec);
+            p3_line(int(px[q.b]),int(py[q.b]),int(px[q.c]),int(py[q.c]),ec);
+            if (q.arity==4){
+              p3_line(int(px[q.c]),int(py[q.c]),int(px[q.d]),int(py[q.d]),ec);
+              p3_line(int(px[q.d]),int(py[q.d]),int(px[q.a]),int(py[q.a]),ec);
+            } else p3_line(int(px[q.c]),int(py[q.c]),int(px[q.a]),int(py[q.a]),ec);
+          }
         }
       }
       if (show_axes){
@@ -5663,16 +5689,36 @@ void displaygraph(const giac::gen & ge,char ** thumb){
         proj(-E,-E,E,p[0],p[1]); ly=p3_clampi(int(p[1]),24,206)-STATUS_AREA_PX; lx=p3_clampi(int(p[0])+3,2,LCD_WIDTH_PX-10);
         os_draw_string_small(lx,ly,COLOR_BLACK,COLOR_WHITE,"z",false);
       }
-      char hud[64];
+      char hud[96];
       std::snprintf(hud,sizeof(hud),"3D yaw %+d pitch %+d zoom %d%%",int(yaw*57.2958f),int(pitch*57.2958f),int(zoom*100.0f));
       os_draw_string_small(3,2,COLOR_BLACK,COLOR_WHITE,hud,false);
-      os_draw_string_small(3,11,COLOR_BLACK,COLOR_WHITE,show_edges?"surface+wire":"surface",false);
+      if (notice[0]) os_draw_string_small(3,11,COLOR_BLACK,COLOR_WHITE,notice,false);
+      else {
+        const char * base;
+        if (s.kind==giac::PLOT3D_HEIGHT) base=show_edges?"surface+wire":"surface";
+        else if (s.kind==giac::PLOT3D_PARAM) base=show_edges?"param+wire":"param";
+        else if (s.kind==giac::PLOT3D_IMPLICIT) base=show_edges?"implicit+wire":"implicit";
+        else base=show_edges?"contour thick":"contour";
+        char mode[96]; std::snprintf(mode,sizeof(mode),"%s | STO> PNG",base);
+        os_draw_string_small(3,11,COLOR_BLACK,COLOR_WHITE,mode,false);
+      }
       giac::ctrl_c=giac::kbd_interrupted=giac::interrupted=false;
       sync_screen();
       int key;
       ck_getkey(&key);
       while (key==KEY_CTRL_SHIFT || key==KEY_CTRL_ALPHA){ statusflags(); ck_getkey(&key); }
       if (key==KEY_CTRL_QUIT || key==KEY_CTRL_EXIT || key==KEY_CTRL_AC || key==KEY_CTRL_MENU) break;
+      if (key==KEY_CHAR_STORE){
+#ifdef ESP32_PORT
+        unsigned bytes=0; int rc=ce_screen_export_png("/storage/plot3d.png",&bytes);
+        if (rc>0) std::snprintf(notice,sizeof(notice),"Saved plot3d.png (%u B)",bytes);
+        else std::snprintf(notice,sizeof(notice),"Save failed");
+#else
+        std::snprintf(notice,sizeof(notice),"Save unavailable");
+#endif
+        continue;
+      }
+      notice[0]=0;
       if (key==KEY_CTRL_LEFT) yaw-=0.14f;
       else if (key==KEY_CTRL_RIGHT) yaw+=0.14f;
       else if (key==KEY_CTRL_UP) pitch=p3_clampf(pitch+0.10f,-1.35f,1.35f);
@@ -5681,7 +5727,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
       else if (key==KEY_CTRL_F2 || key==KEY_CHAR_PLUS || key==KEY_CTRL_PAGEUP) zoom=p3_clampf(zoom*1.15f,0.35f,3.0f);
       else if (key==KEY_CTRL_F3 || key==KEY_CHAR_MINUS || key==KEY_CTRL_PAGEDOWN) zoom=p3_clampf(zoom/1.15f,0.35f,3.0f);
       else if (key==KEY_CTRL_F4 || key==KEY_CTRL_VARS || key==KEY_CTRL_OPTN) show_axes=!show_axes;
-      else if (key==KEY_CTRL_F5 || key==KEY_CHAR_MULT){ yaw=-0.62f; pitch=0.52f; zoom=1.0f; show_axes=true; show_edges=true; }
+      else if (key==KEY_CTRL_F5 || key==KEY_CHAR_MULT){ yaw=-0.62f; pitch=0.52f; zoom=1.0f; show_axes=true; show_edges=(s.kind==giac::PLOT3D_CONTOUR)?true:(s.kind!=giac::PLOT3D_IMPLICIT); }
     }
     clip_ymin=save_clip;
     if (thumb) *thumb=mi_thumb_capture();

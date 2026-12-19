@@ -617,6 +617,100 @@ def run_ui_tests(link):
            (d_rot, d_wire, d_zin, d_zout, d_axes, d_reset, surf_zoom, bars_ok,
             after3.get("result")))
 
+
+    # ---- 3c. p46：参数曲面 / 隐式曲面 / 等高线 / PNG 导出 ----
+    fresh_session(link, "VTEST")
+    rp = link.eval("plotparam3d([cos(u)*cos(v),sin(u)*cos(v),sin(v)],u=-pi..pi,v=-pi/2..pi/2,grid=15)", timeout=35)
+    time.sleep(1.0)
+    p0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotparam3d_initial.png"))
+    ppix = _surface_pixels(p0)
+    pbar = _bar_theme_ok(p0)
+    link.send_key("right"); time.sleep(0.6)
+    p1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotparam3d_rotated.png"))
+    link.send_key("f1"); time.sleep(0.6)
+    p2, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotparam3d_wire.png"))
+    link.send_key("f5"); time.sleep(0.8)
+    p3, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotparam3d_reset.png"))
+    dprot = diff_pixels(p0, p1) if (p0 is not None and p1 is not None) else 0
+    dpwire = diff_pixels(p1, p2) if (p1 is not None and p2 is not None) else 0
+    dpreset = diff_pixels(p0, p3) if (p0 is not None and p3 is not None) else 99999
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    ap = link.eval("2+2", timeout=10)
+    record("界面", "3D 参数曲面 plotparam3d(旋转/线框/重置)",
+           rp.get("result") is not None and ppix > 2000 and pbar and dprot > 2000
+           and dpwire > 400 and dpreset == 0 and ap.get("result") == "4",
+           "彩色px=%d 底栏=%s 旋转diff=%d 线框diff=%d 重置diff=%d 退出2+2=%s" %
+           (ppix, pbar, dprot, dpwire, dpreset, ap.get("result")))
+
+    fresh_session(link, "VTEST")
+    ri = link.eval("implicitplot3d(x^2+y^2+z^2-1,x=-1.5..1.5,y=-1.5..1.5,z=-1.5..1.5,grid=11)", timeout=45)
+    time.sleep(1.0)
+    i0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotimplicit3d_initial.png"))
+    ipix = _surface_pixels(i0)
+    ibar = _bar_theme_ok(i0)
+    link.send_key("right"); time.sleep(0.6)
+    i1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotimplicit3d_rotated.png"))
+    link.send_key("f1"); time.sleep(0.6)
+    i2, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotimplicit3d_wire.png"))
+    link.send_key("f5"); time.sleep(0.8)
+    i3, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotimplicit3d_reset.png"))
+    dirot = diff_pixels(i0, i1) if (i0 is not None and i1 is not None) else 0
+    diwire = diff_pixels(i1, i2) if (i1 is not None and i2 is not None) else 0
+    direset = diff_pixels(i0, i3) if (i0 is not None and i3 is not None) else 99999
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    ai = link.eval("2+2", timeout=10)
+    record("界面", "3D 隐式曲面 implicitplot3d(旋转/线框/重置)",
+           ri.get("result") is not None and ipix > 1500 and ibar and dirot > 1000
+           and diwire > 400 and direset == 0 and ai.get("result") == "4",
+           "彩色px=%d 底栏=%s 旋转diff=%d 线框diff=%d 重置diff=%d 退出2+2=%s" %
+           (ipix, ibar, dirot, diwire, direset, ai.get("result")))
+
+    fresh_session(link, "VTEST")
+    rc = link.eval("plotcontour3d(sin(x)*cos(y),x=-3..3,y=-3..3,levels=8)", timeout=35)
+    time.sleep(1.0)
+    c0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotcontour3d_initial.png"))
+    cpix = _surface_pixels(c0)
+    cbar = _bar_theme_ok(c0)
+    link.send_key("right"); time.sleep(0.6)
+    c1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotcontour3d_rotated.png"))
+    link.send_key("f1"); time.sleep(0.6)
+    c2, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotcontour3d_thin.png"))
+    link.send_key("f5"); time.sleep(0.8)
+    c3, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotcontour3d_reset.png"))
+    dcrot = diff_pixels(c0, c1) if (c0 is not None and c1 is not None) else 0
+    dcthin = diff_pixels(c1, c2) if (c1 is not None and c2 is not None) else 0
+    dcreset = diff_pixels(c0, c3) if (c0 is not None and c3 is not None) else 99999
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    ac = link.eval("2+2", timeout=10)
+    record("界面", "3D 等高线 plotcontour3d(旋转/粗细/重置)",
+           rc.get("result") is not None and cpix > 1200 and cbar and dcrot > 500
+           and dcthin > 200 and dcreset == 0 and ac.get("result") == "4",
+           "彩色px=%d 底栏=%s 旋转diff=%d 粗细diff=%d 重置diff=%d 退出2+2=%s" %
+           (cpix, cbar, dcrot, dcthin, dcreset, ac.get("result")))
+
+    fresh_session(link, "VTEST")
+    re3 = link.eval("plot3d(sin(x)*cos(y),x=-3..3,y=-3..3,grid=17)", timeout=25)
+    time.sleep(0.9)
+    e0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot3d_export_before.png"))
+    link.send_key("sto"); time.sleep(2.0)
+    e1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot3d_export.png"))
+    dtoast = diff_pixels(e0, e1, box=(0, 20, 320, 48)) if (e0 is not None and e1 is not None) else 0
+    ebar = (_bar_theme_ok(e1) and diff_pixels(e0, e1, box=(0, 220, 320, 240)) == 0) if (e0 is not None and e1 is not None) else False
+    link.send_key("right"); time.sleep(0.5)
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    ae = link.eval("2+2", timeout=10)
+    link.send_key("quit"); time.sleep(1.5); link.drain(0.2)
+    link.send_key("f2"); time.sleep(0.7)
+    ef, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot3d_studio_files.png"))
+    link.send_key("f5"); time.sleep(0.45)
+    link.send_key("enter"); time.sleep(1.4)
+    link.set_linear_mode(True); time.sleep(0.2); link.drain(0.2)
+    record("界面", "3D 绘图 STO> 导出 PNG",
+           re3.get("result") is not None and dtoast > 80 and ebar
+           and ae.get("result") == "4" and ef is not None,
+           "提示区diff=%d 底栏保持=%s 退出后2+2=%s Studio列表截图=%s" %
+           (dtoast, ebar, ae.get("result"), ef is not None))
+
     # ---- 4. 2D 数学编辑器（2D history 默认开启） ----
     link.reset(2.2); link.dismiss_splash(0.8)
     b0, _ = link.screenshot()

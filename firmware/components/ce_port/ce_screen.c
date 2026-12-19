@@ -712,3 +712,55 @@ void ce_screen_dump(void)
 	free(png);
 	ce_serial_unlock();
 }
+
+int ce_screen_export_png(const char *path, unsigned *out_size)
+{
+	unsigned char palette_rgb[256 * 3];
+	uint16_t pal[256];
+	unsigned char *snap = NULL;
+	unsigned char *png = NULL;
+	size_t pngsize = 0;
+	unsigned err = 0;
+	FILE *fp = NULL;
+	size_t written = 0;
+	int close_rc = 0;
+
+	if (out_size != NULL)
+		*out_size = 0;
+	if (path == NULL || s_vram == NULL)
+		return -1;
+	snap = heap_caps_malloc(LCD_SIZE_8BPP, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+	if (snap == NULL)
+		snap = malloc(LCD_SIZE_8BPP);
+	if (snap == NULL)
+		return -2;
+	ce_screen_snapshot(snap, pal);
+	for (int i = 0; i < 256; i++) {
+		uint16_t c = pal[i];
+		palette_rgb[i * 3 + 0] = (unsigned char) (((c >> 11) & 31) * 255 / 31);
+		palette_rgb[i * 3 + 1] = (unsigned char) (((c >> 5) & 63) * 255 / 63);
+		palette_rgb[i * 3 + 2] = (unsigned char) ((c & 31) * 255 / 31);
+	}
+	png = kpng_encode_palette8(snap, LCD_WIDTH, LCD_HEIGHT,
+	                           palette_rgb, 256, &pngsize, &err);
+	free(snap);
+	if (err != 0 || png == NULL) {
+		if (png != NULL)
+			free(png);
+		return -3;
+	}
+	fp = fopen(path, "wb");
+	if (fp == NULL) {
+		free(png);
+		return -4;
+	}
+	written = fwrite(png, 1, pngsize, fp);
+	close_rc = fclose(fp);
+	free(png);
+	if (written != pngsize || close_rc != 0)
+		return -5;
+	if (out_size != NULL)
+		*out_size = (unsigned) pngsize;
+	ESP_LOGI(TAG, "exported %s (%u bytes)", path, (unsigned) pngsize);
+	return (int) pngsize;
+}

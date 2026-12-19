@@ -1,5 +1,7 @@
 # Netlib 后续可移植库与高级 CAS 功能缺口调研
 
+> **2026-12-20 状态说明**：本文是 2026-12-19 的调研快照，其中多数“下一批”候选已在 _p41–_p46 落地（Cephes Airy/Bessel/misc/ellf、复数 polylog、Li/spline/lsq、随机数、复数高精度、3D 高度场/参数/隐式/等高线与 PNG 导出）。最新能力矩阵、主流 CAS 对比与后续路线见 [`cas-comparison-2026-12-20.md`](cas-comparison-2026-12-20.md)；开工前请以该报告与 `AGENTS.md` 当前状态为准。
+
 日期：2026-12-19。范围：仅调研，未实现新功能；OTA 5 MiB 调整见 `docs/research/giac-port-audit.md` §9.17。
 
 > 进展（2026-12-19，_p44）：P0（Li、spline）与 P1（Cephes lmdif→lsq、cpolylog→复数 polylog）均已实现并真机验证，详见 `docs/research/giac-port-audit.md` §9.18。下文保留调研时基线与优先级作为历史记录。
