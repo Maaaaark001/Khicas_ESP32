@@ -17,6 +17,10 @@ typedef struct GraphestResult {
 /* Render into row-major out[width*height]: 0=none, 1=maybe, 2=yes. Row 0 is ymax. */
 int graphest_render(const char *expr, double xmin, double xmax, double ymin, double ymax,
                     int width, int height, unsigned char *out, GraphestResult *stats);
+/* p50: same renderer with a minimum classified pixel region (1..8 px).  Larger
+ * values coarsen the subdivision stop rule; 1 px gives the finest trace. */
+int graphest_render_ex(const char *expr, double xmin, double xmax, double ymin, double ymax,
+                       int width, int height, int min_px, unsigned char *out, GraphestResult *stats);
 /* Return 0 when expr parses, otherwise -1 and a short message. */
 int graphest_check_parse(const char *expr, char *err, unsigned int errcap);
 #ifdef __cplusplus

@@ -1,6 +1,6 @@
 # Netlib 后续可移植库与高级 CAS 功能缺口调研
 
-> **2026-12-20 _p48 状态说明**：本文是 2026-12-19 的调研快照，其中多数“下一批”候选已在 _p41–_p48 落地（_p48 补单页启动器、主题并入 Settings、2D 多曲线/轴标签刻度/游标 HUD、采样表 tableplot、热图 heatmap、Graphest 多关系分色、3D 轴标签避让）（Cephes Airy/Bessel/misc/ellf、复数 polylog、Li/spline/lsq、随机数、复数高精度、3D 高度场/参数/隐式/等高线/填色等高线与 PNG 导出、Graphest 隐式/不等式绘图、Data CSV、实数非整数阶 Bessel、JacobiP/Gegenbauer、logistic/lognormal、高精度 erf/erfc）。最新能力矩阵、主流 CAS 对比与后续路线见 [`cas-comparison-2026-12-20.md`](cas-comparison-2026-12-20.md)；开工前请以该报告与 `AGENTS.md` 当前状态为准。
+> **2026-12-20 _p50 状态说明**：本文是 2026-12-19 的调研快照，其中多数“下一批”候选已在 _p41–_p48 落地（_p48 补单页启动器、主题并入 Settings、2D 多曲线/轴标签刻度/游标 HUD、采样表 tableplot、热图 heatmap、Graphest 多关系分色、3D 轴标签避让；_p49 Graphest 底栏/轴名布局；_p50 2D 缩放平移重采样、Graphest 五键菜单/公式光标/数值窗口/精度 1–4 px）（Cephes Airy/Bessel/misc/ellf、复数 polylog、Li/spline/lsq、随机数、复数高精度、3D 高度场/参数/隐式/等高线/填色等高线与 PNG 导出、Graphest 隐式/不等式绘图、Data CSV、实数非整数阶 Bessel、JacobiP/Gegenbauer、logistic/lognormal、高精度 erf/erfc）。最新能力矩阵、主流 CAS 对比与后续路线见 [`cas-comparison-2026-12-20.md`](cas-comparison-2026-12-20.md)；开工前请以该报告与 `AGENTS.md` 当前状态为准。
 
 日期：2026-12-19。范围：仅调研，未实现新功能；OTA 5 MiB 调整见 `docs/research/giac-port-audit.md` §9.17。
 
@@ -10,7 +10,7 @@
 >
 > 进展（2026-12-20，_p46）：3D 参数曲面/隐式等值面/等高线、PNG 导出；详见 §9.20。
 >
-> 进展（2026-12-20，_p47）：2D 参数/极坐标/ODE 方向场与解曲线、Graphest 隐式/不等式绘图、3D 填色等高线/色标/刻度、Data 表格 CSV、JacobiP/Gegenbauer、logistic/lognormal、实数非整数阶 Bessel、高精度 erf/erfc；详见 §9.21。_p48 进展：单页 3×3 启动器（首行 Calculator/Graphest/Data，主题并入 Settings）、2D 多曲线 8 色与轴标签/刻度/游标读数、`sampletable`/`tableplot`、`heatmap` 8 色图与色标、Graphest 4 条关系分色/轴刻度、3D 轴标签避让；详见 §9.22。
+> 进展（2026-12-20，_p47）：2D 参数/极坐标/ODE 方向场与解曲线、Graphest 隐式/不等式绘图、3D 填色等高线/色标/刻度、Data 表格 CSV、JacobiP/Gegenbauer、logistic/lognormal、实数非整数阶 Bessel、高精度 erf/erfc；详见 §9.21。_p48 进展：单页 3×3 启动器（首行 Calculator/Graphest/Data，主题并入 Settings）、2D 多曲线 8 色与轴标签/刻度/游标读数、`sampletable`/`tableplot`、`heatmap` 8 色图与色标、Graphest 4 条关系分色/轴刻度、3D 轴标签避让；详见 §9.22。_p49 进展：Graphest 底栏避让与轴名贴零轴，详见 §9.23。_p50 进展：显式 2D plot 缩放/F5 平移后按新边界重采样，Graphest 252×156 逐像素 truth map、默认 1 px 可调 1–4 px、F1 公式光标/F2 窗口/F3 显示/F4 导出/F5 视图、示例与 QUIT；相关探针 5/5，详见 §9.24。
 
 当前基线：KhiCAS@ESP32-S3（320×240、240 MHz、无 WiFi），giac-port 活动词法表 749 命令，`calc.bin` 0x3ab870（3,848,304 B）；OTA 双槽各 5 MiB，镜像余量 0x154790（26.6%，约 27%）；storage 5.875 MiB。
 

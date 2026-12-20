@@ -820,3 +820,30 @@ F3 绘图与 `kplot.cc/khelp.cc`，保持裁剪即可。
 - 回归断言（`tools/verify_khicas.py`）：新增 `graphest_layout_metrics(im)`（默认视口 -3..3 / -2..2）检查：y=205..213 与背景色不一致像素为 0；y=192..204 有刻度墨迹；新轴名位置 (270,95)-(285,112)/(162,34)-(174,50) 有 muted 字形，旧右上/左上角对应框为 0；Graphest 两个已有测试的底栏不变区改为完整 y=214..239。多关系彩色统计裁剪改为新图框 (34,34)-(286,190)。
 - 固件：`idf build` 成功，`calc.bin` **0x3dcea0 = 4,050,592 B**；5 MiB OTA 余量 **0x123160 = 1,192,288 B（22.7%）**；`idf -p COM3 flash` 哈希校验通过（日志 `tools/giac-host/build/p49_build.log`/`p49_flash.log`）。
 - **只跑相关测试（按用户要求）**：Graphest 专用探针（`tools/giac-host/build/p49_graphest_probe.py`，日志 `p49_graphest.log`）**7/7 PASS**：布局 `gap_bad=0, tick_ink=144, x_near=14, x_old=0, y_near=17, y_old=0`；初始圆 white=37977/orange=644；编辑 diff=7306、不等式 diff=5009/green=5073/orange=360、底栏 y214..239 完全不变；预设/缩放/导出提示/平移 diff=6726/2438/5063/2588；多关系 3 色 2186 px、diff=7861、ink=458；退出回启动器仍选中 Graphest。截图 `logs/verify/ui_graphest_*.png` 已由新固件更新并人工目检：圆/关系曲线完整，底部 -3..3 数字全字可见，x 在横轴右端旁、y 在竖轴顶部旁。未运行 A/B/M/C 全量、未运行主机/bench（本次只改 Studio 布局）。
+
+## 9.24 _p50：2D 缩放/平移重采样与 Graphest 五键菜单、光标、精度设置（2026-12-20）
+
+用户反馈两项可见问题并要求只做相关测试：KhiCAS 2D 缩放后仍显示旧的预采样曲线；Graphest 缺窗口控制、F1–F5 菜单化与光标编辑，且默认迹线略粗，需要“绘制/判别的最小像素区域大小”精度设置。本轮基于 _p49 提交 b0025a5，仅修改 `giac-port/kdisplay.h/.cc` 与 `firmware/components/ce_ui/graphest_core.h/.cc`、`ce_graphest.cc`、`tools/verify_khicas.py` 及文档。
+
+### 9.24.1 Graph2d 按新边界从原始表达式重采样
+- 旧路径：`plotfunc` 在显示前按 159 个点采样为 curve marker；Graph2d 的 `zoomx/zoomy/zoom/autoscale/orthonormalize/update` 只改窗口/比例，左/右/上/下甚至不调用 `update`，所以放大只是把旧折线拉稀，出现“未按新边界重绘”。
+- 新路径：`Graph2d` 增加 `gen g_full` 保存原始绘图，`double sampled_xmin/xmax/ymin/ymax` 记录已采样边界与 `resample()`。`update()` 改变比例后，如边界与已采样不同就遍历 `g_full`：对顶层向量递归展开；识别 `at_pnt → at_curve → source(_PNT__VECT，5 项)` 且 `source[0]` 为该曲线实部的 `_CPLX`，`source[1]` 为 `_IDNT` 的显式函数曲线；取 `*(fx._CPLXptr+1)` 作为 `f(x)`，保留 `at_pnt` 的 style，以 `plotfunc(f,var,attrs,false,window_xmin,window_xmax,window_ymin,window_ymax,gnuplot_zmin,gnuplot_zmax,gnuplot_pixels_per_eval,0,showeq,ctx)` 重采样，可处理返回值是多个连通分支向量；替换旧节点，清空 `plot_instructions` 并清掉 trace 缓存。替换失败则保留旧节点。参数/极坐标曲线 source 是 8 项，方向场/ODE 也不同，不走该分支。
+- `autoscale()` 改用 `g_full` 以便 `*` 恢复完整表达式视图；`zoomx/zoomy/update` 与 F2 窗口菜单边界编辑原本已调用 update，现均触发 resample；`left/right/up/down` 末尾新增 `update()`，所以 F5 菜单 Right/Left/Up/Down 也重采样。`orthonormalize()` 末尾本来调用 update；所有 `zoom*` 通过 update 生效。
+- 真机验证：`plot(sin(30*x),x=-1..1)` 放大 3 次（每次 `+`，0.7×）截图 diff=5603、墨迹 1734；F5 → Down → Enter 选 Right 平移，diff=3958；`-` 缩小 diff=6508；`*` 自动复位 diff=328，经像素定位确认差异全为旧游标 HUD 消失，边界/刻度/曲线回到初始；退出后 `2+2=4`。额外用 `plot(floor(100*x),x=-1..1)` 场景目检：初始 159 点欠采样看似斜线，放大 3 步后出现密集、随新窗口更平滑的阶梯，证明不是简单缩放旧点。当前仅显式 `plot(f,x=..)` 重采样；参数/极坐标/方向场/ODE 保持旧路径。
+
+### 9.24.2 Graphest 逐像素 truth map 与精度设置
+- 旧 `graphest_core.cc::subdivide` 的递归停止条件固定为 1×1 逻辑格，而 Studio `GP_W=126,GP_H=78,GP_PX=2`，每个判定区域铺成 2×2 像素，默认边界显粗。新增导出 `graphest_render_ex(expr,xmin,xmax,ymin,ymax,width,height,min_px,out,stats)`（`min_px` 1..8；旧 `graphest_render` 转调 min_px=1 保持 ABI/行为）；静态 `g_min` 控制：当 `ix1-ix0<=g_min && iy1-iy0<=g_min` 时在中点按 `g_outward=0` 判定，`fill_rect(..., pt==1?2:1)` 填整个区域，否则继续二分较大维。较大 min_px 会让绘制与分类的最小区域更粗、更快（预算仍 1,600,000 节点，每区域中点加一次求值）。
+- `ce_graphest.cc` 改 `GP_W=252,GP_H=156,GP_PX=1`，图框仍 x=34..285/y=34..189，默认 `s_precision=1`。四张 truth map 从 39,312 B 升至 157,248 B，仍由 `heap_caps_calloc(...,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)` 分配，退出 `heap_caps_free`，不进内部 SRAM/任务栈；启动与退出正常。
+- 精度在 **F3 Display** 菜单中列为带 `[x]` 的 Precision 1 px (fine) / 2 px / 3 px / 4 px (coarse)；选中即重绘。真机初始 p1 绿/橙/白=112/320/38301（_p49 2×2 逻辑格为橙 644）；选 p2 橙=618（区域粗化），菜单选回 p1 后与初始除状态栏 box 外 diff=0。p3/p4 也真机截图验证逐级更粗（橙像素约 1108 于 p4），故默认 1 px 即用户所需较细迹线。
+
+### 9.24.3 Graphest 五键菜单、窗口编辑、公式光标与退出
+- `ce_graphest.cc` 重写控制层（约 450 行增至约 720 行）：完整全屏菜单 `gp_menu`（蓝色标题带、高亮选择、可选 [x]/[ ] 勾选、可滚动 10 项示例、主题底栏 OK/Back，F1/Enter 选择，Esc/F5/AC/MENU 取消，QUIT 返回 -2 并沿调用链释放 PSRAM）。`gp_edit_number` 用严格 `strtod`（整串消费、isfinite）、DEL/AC、错误提示；窗口边界校验 xmin<xmax/ymin<ymax。`gp_zoom/gp_pan/gp_orthonormalize/gp_reset_view` 共用中心/比例逻辑；Reset 对示例用其预设窗口，手改公式用默认 [-3,3]×[-2,2]。
+- 主界面底栏改成 `Func | Window | Disp | Export | View`（避免 F3 Display/F5 Cancel 在 320px 五等分底栏被裁切，曾真机截图发现并修）。映射：F1 公式编辑器（Enter 绘图；F2/F4 打开 Examples；左/右移光标，字符插入到光标、DEL 删光标前、AC 清空）；F2 Window（xmin/xmax/ymin/ymax 编辑，Zoom in/out、Reset view、Orthonormalize、Show axes；此前 Show axes 勾选位误用 bit0 导致初始未显示 [x]，修为 bit8 并截图核对）；F3 Display（Precision 4 档及缩放/复位/等比例）；F4 Export（保存 /storage/graphest.png，toast）；F5 View（Show axes、Pan right/left/up/down）。主屏 `+/-` 缩放因子 0.7 与 1/0.7，`*` 复位、`/` 等比例、方向键平移、`STO>` 直接导出，QUIT/EXIT/AC/MENU 正常退出；在菜单/编辑器中 QUIT 也退出 App。
+- 示例列表只在 F1 公式编辑器的 F2/F4 中出现，选中先写入 s_edit 并记住该预设窗口，再按 Enter 才应用到 s_expr/窗口/渲染；手工插入/删除/AC 会令 s_preset=-1 取消待应用窗口；Esc 取消恢复进入编辑前的 s_preset。`s_preset` 与 `s_precision` 为 App 静态状态，退出再进保留最后选择；s_cells 每次运行重新从 PSRAM 分配/退出释放。
+- 自动化验证：`tools/verify_khicas.py` 原两项 Studio Graphest 改成四项（精度、光标+不等式、窗口/缩放/平移/导出/QUIT、示例/多关系），B 组新增 1 项 2D 缩放/F5 平移/缩小/复位；预期总数从 308→310（A254+B31+M5+S14+C6），--all=311。按用户只做相关探针 `p50_targeted_probe.py`（日志 `tools/giac-host/build/p50_targeted.log`）**5/5 PASS**。
+
+### 9.24.4 实测数据、构建与补丁
+- 最终固件 `idf build` 成功：`calc.bin` **0x3de230 = 4,055,600 B（约 4.06 MB）**，5 MiB OTA 槽余量 **0x121dd0 = 1,187,280 B（22.6%）**；`idf -p COM3 flash` 哈希校验通过（日志 `p50_build2.log`/`p50_flash2.log`）。过程：首版编译成功但截图发现底栏 Func/Display/取消按钮被裁、Window Show axes 勾选错误，修后重建/重烧 1 次；最终 hash 为 0x3de230。
+- 探针实测（`logs/verify/ui_graphest_*.png`、`ui_plot2d_zoom_*.png`）：Graphest 初始 p1 布局 ok、diff_home 12533；精度菜单 diff 15047、P2 橙 618、恢复 diff0；F1 编辑器 diff 6921，光标插入后圆 diff987、绿/橙 112/615；不等式 diff5047、绿/橙5111/144、底栏保持；F2 numeric 窗口 diff4522、`*` 复位 diff0、`+` 缩放 diff5948；F4 导出提示 diff5045；F5 View→Pan right diff5332；F1→F2 examples 菜单 diff20578、载入编辑框 diff15554、3 条关系 3 色/1462 px、diff6503、墨迹476；QUIT 返回启动器仍选中 Graphest，Studio Files 截图正常。2D 数据见 §9.24.1。
+- 主机测试 271/271、bench 30/30 与全量 308/308 是 _p48 固件历史实测，本轮按用户“只跑相关测试”未重跑，不将其冒充为新固件重测；新套件 py_compile 通过并已实际用探针验证同一流程。
+- 补丁 `patches/_p50.py` 以 _p49 提交 b0025a5 为基线，包含 5 个修改的源码（ce_graphest.cc、graphest_core.h/.cc、kdisplay.h/.cc）及 verify_khicas.py、AGENTS.md、教程.md 与 docs 更新；无新 giac 命令，词法表仍 772 条。单 DIFF + reverse-check 幂等跳过，干净基线首跑 applied、重跑 already applied，文件与工作区逐字节一致。临时探针/构建日志在被忽略的 `tools/giac-host/build/`；交付截图只保留官方 `logs/verify/ui_*`。

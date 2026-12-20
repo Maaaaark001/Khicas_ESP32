@@ -941,6 +941,35 @@ def run_ui_tests(link):
            (dm0, blue_m, magenta_m, ylbl_m, xlbl_m, ticks_m, hud_m, hud_m1, am.get("result")))
 
     fresh_session(link, "VTEST")
+    rz = link.eval("plot(sin(30*x),x=-1..1)", timeout=20)
+    time.sleep(0.9)
+    zz0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot2d_zoom_before.png"))
+    for _ in range(3):
+        link.write(b"+"); time.sleep(0.82)
+    zz3, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot2d_zoom_in.png"))
+    dzoom = diff_pixels(zz0, zz3) if (zz0 is not None and zz3 is not None) else 0
+    inkzoom = ink_pixels(zz3)
+    # F5 View/Trace menu: Down selects Right (pan); this is a real window move.
+    link.send_key("f5"); time.sleep(0.4); link.send_key("down"); time.sleep(0.1)
+    link.send_key("enter"); time.sleep(0.9)
+    zzp, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot2d_zoom_pan.png"))
+    dzoompan = diff_pixels(zz3, zzp) if (zz3 is not None and zzp is not None) else 0
+    link.write(b"*"); time.sleep(0.9)
+    zzr, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot2d_zoom_reset.png"))
+    dzoomreset = (diff_pixels(zz0, zzr, box=(0, 20, 320, 240))
+                  if (zz0 is not None and zzr is not None) else 99999)
+    link.write(b"-"); time.sleep(0.85)
+    zzo, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plot2d_zoom_out.png"))
+    dzoomout = diff_pixels(zz0, zzo) if (zz0 is not None and zzo is not None) else 0
+    link.send_key("exit"); time.sleep(0.7); link.drain(0.2)
+    az = link.eval("2+2", timeout=10)
+    record("界面", "2D 缩放/平移后按新边界重采样",
+           rz.get("result") is not None and dzoom > 800 and inkzoom > 150
+           and dzoompan > 300 and dzoomout > 800 and dzoomreset < 500 and az.get("result") == "4",
+           "放大3步diff=%d 墨迹=%d F5平移diff=%d 缩小diff=%d 自动复位diff=%d(轨迹读数条差异) 退出2+2=%s" %
+           (dzoom, inkzoom, dzoompan, dzoomout, dzoomreset, az.get("result")))
+
+    fresh_session(link, "VTEST")
     rpc = link.eval("plotparam([cos(t),sin(t)],t=0..6.283)", timeout=20)
     time.sleep(0.95)
     pc0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_plotparam2d_cursor0.png"))
@@ -1249,10 +1278,10 @@ def run_studio_tests(link):
     record("Studio", "退出 KhiCAS 返回启动器", back_blue and d_cas > 1000,
            "home_blue=%s, diff_px=%d" % (back_blue, d_cas))
 
-    # ---- 7b. p47：Graphest 高级隐式/不等式绘图 Studio 应用 ----
-    # p48: Calculator/Graphest/Data are the first row; one Right selects Graphest.
+    # ---- 7b. p50：Graphest 菜单/精度/光标编辑/窗口/导出/示例 ----
+    # Calculator/Graphest/Data are the first row; one Right selects Graphest.
     link.send_key("right"); time.sleep(0.12)
-    link.send_key("enter"); time.sleep(1.5)
+    link.send_key("enter"); time.sleep(1.8)
     gp0, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_initial.png"))
     def _gp_colors(im):
         if im is None:
@@ -1265,60 +1294,103 @@ def run_studio_tests(link):
     gp_green0, gp_orange0, gp_white0 = _gp_colors(gp0)
     gpl = graphest_layout_metrics(gp0)
     dgp_home = diff_pixels(launcher, gp0) if (launcher is not None and gp0 is not None) else 0
-    link.send_key("f1"); time.sleep(0.55)
+    # p50: Display (F3) owns the minimum classified/drawn pixel region.
+    link.send_key("f3"); time.sleep(0.4)
+    gpm_prec, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_precision_menu.png"))
+    dgp_precmenu = diff_pixels(gp0, gpm_prec) if (gp0 is not None and gpm_prec is not None) else 0
+    link.send_key("down"); time.sleep(0.08); link.send_key("enter"); time.sleep(1.1)
+    gp2, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_precision2.png"))
+    gp_green2, gp_orange2, gp_white2 = _gp_colors(gp2)
+    link.send_key("f3"); time.sleep(0.4); link.send_key("enter"); time.sleep(1.1)
+    gp1, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_precision1.png"))
+    gp_green1, gp_orange1, gp_white1 = _gp_colors(gp1)
+    dgp_prec_restore = (diff_pixels(gp0, gp1, box=(0, 20, 320, 240))
+                        if (gp0 is not None and gp1 is not None) else 99999)
+    record("Studio", "Graphest 精度设置 1px默认/2px粗化",
+           gp0 is not None and gp_orange0 > 250 and gp_white0 > 30000 and dgp_home > 1500
+           and gpl["ok"] and dgp_precmenu > 1000 and gp_orange2 > gp_orange0 * 1.4
+           and dgp_prec_restore == 0,
+           "初始绿/橙/白=%d/%d/%d diff_home=%d 精度菜单diff=%d P1橙=%d P2橙=%d 恢复diff=%d 轴旁x/y=%s 底栏间隙=%s" %
+           (gp_green0, gp_orange0, gp_white0, dgp_home, dgp_precmenu, gp_orange0, gp_orange2,
+            dgp_prec_restore, "%s/%s" % (gpl.get("x_near"), gpl.get("y_near")), gpl.get("gap_bad")))
+    # Formula editor: AC, type x^2+y^2=1, Left to just before the 1, insert 4*.
+    # With a working cursor this becomes x^2+y^2=4*1 (radius 2); the old
+    # append-only editor would produce invalid x^2+y^2=14*.
+    link.send_key("f1"); time.sleep(0.45)
     gpe, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_editor.png"))
     dgp_edit = diff_pixels(gp0, gpe) if (gp0 is not None and gpe is not None) else 0
-    gp_green_e, gp_orange_e, gp_white_e = _gp_colors(gpe)
-    link.send_key("ac"); time.sleep(0.25)
-    link.send_text("x^2+y^2<=1"); time.sleep(0.35)
+    link.send_key("ac"); time.sleep(0.15)
+    link.send_text("x^2+y^2=1"); time.sleep(0.2); link.send_key("left"); time.sleep(0.12)
+    link.send_text("4*"); time.sleep(0.45)
+    gpec, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_editor_cursor.png"))
+    dgp_editcur = diff_pixels(gpe, gpec) if (gpe is not None and gpec is not None) else 0
     link.send_key("enter"); time.sleep(1.4)
+    gpc, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_cursor_circle.png"))
+    gp_greenc, gp_orangec, gp_whitec = _gp_colors(gpc)
+    dgp_cursor = diff_pixels(gp0, gpc) if (gp0 is not None and gpc is not None) else 0
+    link.send_key("f1"); time.sleep(0.4); link.send_key("ac"); time.sleep(0.15)
+    link.send_text("x^2+y^2<=1"); time.sleep(0.25); link.send_key("enter"); time.sleep(1.4)
     gpi, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_inequality.png"))
     gp_green, gp_orange, gp_white = _gp_colors(gpi)
     dgp_ineq = diff_pixels(gp0, gpi) if (gp0 is not None and gpi is not None) else 0
     gp_bar_same = bool(gp0 is not None and gpi is not None
                        and diff_pixels(gp0, gpi, box=(0, 214, 320, 240)) == 0)
-    record("Studio", "Graphest 隐式/不等式绘图与编辑",
-           gp0 is not None and gp_orange0 > 250 and gp_white0 > 30000 and dgp_home > 1500
-           and gpe is not None and dgp_edit > 1500 and gp_white_e < 35000
+    record("Studio", "Graphest 公式光标插入与不等式绘图",
+           gp0 is not None and gpe is not None and dgp_edit > 1000 and dgp_editcur > 0
+           and gpc is not None and gp_greenc + gp_orangec > 300 and dgp_cursor > 300
            and gpi is not None and dgp_ineq > 2500 and gp_green > 3000 and gp_orange > 80
-           and gp_bar_same and gpl["ok"],
-           "初始白/橙=%d/%d diff_home=%d 编辑diff=%d 编辑白=%d 不等式绿/橙=%d/%d 不等式diff=%d 底栏保持=%s 轴旁x/y=%s 旧角x/y=%s 刻度墨迹=%s 底栏间隙污染=%s" %
-           (gp_white0, gp_orange0, dgp_home, dgp_edit, gp_white_e, gp_green, gp_orange, dgp_ineq, gp_bar_same,
-            "%s/%s" % (gpl.get("x_near"), gpl.get("y_near")), "%s/%s" % (gpl.get("x_old"), gpl.get("y_old")),
-            gpl.get("tick_ink"), gpl.get("gap_bad")))
-
-    link.send_key("f4"); time.sleep(1.1)
-    gpp, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_preset.png"))
-    dgp_preset = diff_pixels(gpi, gpp) if (gpi is not None and gpp is not None) else 0
-    link.send_key("f2"); time.sleep(1.1)
+           and gp_bar_same,
+           "编辑diff=%d 光标处输入diff=%d 圆绿/橙=%d/%d 圆diff=%d 不等式绿/橙=%d/%d 不等式diff=%d 底栏保持=%s" %
+           (dgp_edit, dgp_editcur, gp_greenc, gp_orangec, dgp_cursor,
+            gp_green, gp_orange, dgp_ineq, gp_bar_same))
+    # F2 Window: numeric xmin edit, reset; + zoom; F4 Export; F5 View -> pan; QUIT.
+    link.send_key("f2"); time.sleep(0.4)
+    gpwm, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_window_menu.png"))
+    link.send_key("enter"); time.sleep(0.35)
+    gpne, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_number_edit.png"))
+    link.send_text("-2"); time.sleep(0.15); link.send_key("enter"); time.sleep(1.0)
+    gpwx, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_window_xmin.png"))
+    dgp_win = diff_pixels(gpi, gpwx) if (gpi is not None and gpwx is not None) else 0
+    link.write(b"*"); time.sleep(0.9)
+    gpwr, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_window_reset.png"))
+    dgp_reset = (diff_pixels(gpi, gpwr, box=(0, 20, 320, 240))
+                 if (gpi is not None and gpwr is not None) else 99999)
+    link.write(b"+"); time.sleep(0.9)
     gpz, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_zoom.png"))
-    dgp_zoom = diff_pixels(gpp, gpz) if (gpp is not None and gpz is not None) else 0
-    link.send_key("sto"); time.sleep(0.55)
+    dgp_zoom = diff_pixels(gpwr, gpz) if (gpwr is not None and gpz is not None) else 0
+    link.write(b"*"); time.sleep(0.85)
+    link.send_key("f4"); time.sleep(0.4)
+    gpexp, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_export_menu.png"))
+    link.send_key("enter"); time.sleep(0.4)
     gpt, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_export_toast.png"))
-    dgp_toast = (diff_pixels(gpz, gpt, box=(40, 100, 280, 150))
-                 if (gpz is not None and gpt is not None) else 0)
-    time.sleep(1.05)
-    link.send_key("right"); time.sleep(0.7)
+    dgp_toast = (diff_pixels(gpexp, gpt, box=(40, 100, 280, 150))
+                 if (gpexp is not None and gpt is not None) else 0)
+    time.sleep(1.25)
+    link.send_key("f5"); time.sleep(0.4)
+    gpvm, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_view_menu.png"))
+    link.send_key("down"); time.sleep(0.08); link.send_key("enter"); time.sleep(0.9)
     gppan, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_pan.png"))
-    dgp_pan = diff_pixels(gpz, gppan) if (gpz is not None and gppan is not None) else 0
-    link.send_key("f5"); time.sleep(0.7)
+    dgp_pan = diff_pixels(gpwr, gppan) if (gpwr is not None and gppan is not None) else 0
+    link.write(b"*"); time.sleep(0.85)
+    link.send_key("quit"); time.sleep(0.9)
     gph, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_home.png"))
-    # Back in Studio home with Graphest (first row, middle card) still selected.
     gp_home_selected = bool(gph is not None and near_color(gph.getpixel((160, 80)), (37, 99, 235)))
-    dgp_exit = diff_pixels(launcher, gph) if (launcher is not None and gph is not None) else 99999
-    link.send_key("f2"); time.sleep(0.7)
+    link.send_key("f2"); time.sleep(0.65)
     gpf, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_studio_files.png"))
     link.send_key("f5"); time.sleep(0.55)
-    record("Studio", "Graphest 预设/缩放/平移/导出/退出",
-           dgp_preset > 1000 and dgp_zoom > 1000 and dgp_toast > 200 and dgp_pan > 300
-           and gp_home_selected and gpf is not None,
-           "预设diff=%d 缩放diff=%d 导出提示diff=%d 平移diff=%d 返回主屏选中Graphest=%s 文件列表=%s" %
-           (dgp_preset, dgp_zoom, dgp_toast, dgp_pan, gp_home_selected, gpf is not None))
-
-    # ---- 7b2. p48：Graphest 多关系分色与轴刻度/标签 ----
-    link.send_key("enter"); time.sleep(1.0)
-    link.send_key("f1"); time.sleep(0.55); link.send_key("ac"); time.sleep(0.25)
-    link.send_text("y=sin(x); y=cos(x); y=x/3"); time.sleep(0.35)
+    record("Studio", "Graphest 窗口/缩放/平移/导出/QUIT",
+           dgp_win > 500 and dgp_reset == 0 and dgp_zoom > 500 and dgp_toast > 200
+           and dgp_pan > 300 and gp_home_selected and gpf is not None,
+           "xmin diff=%d 复位diff=%d +缩放diff=%d 导出提示diff=%d F5平移diff=%d 返回主屏选中Graphest=%s 文件列表=%s" %
+           (dgp_win, dgp_reset, dgp_zoom, dgp_toast, dgp_pan, gp_home_selected, gpf is not None))
+    # F1 editor -> F2 Examples; from row 0 press Up twice to the 3-trace preset.
+    link.send_key("enter"); time.sleep(1.2)
+    link.send_key("f1"); time.sleep(0.4); link.send_key("f2"); time.sleep(0.45)
+    gpexm, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_examples.png"))
+    link.send_key("up"); time.sleep(0.1); link.send_key("up"); time.sleep(0.12)
+    link.send_key("enter"); time.sleep(0.4)
+    gpexl, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_examples_loaded.png"))
+    dgp_exload = diff_pixels(gpexm, gpexl) if (gpexm is not None and gpexl is not None) else 0
     link.send_key("enter"); time.sleep(1.6)
     gpm, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_multi.png"))
     gp_multi_colors = gp_multi_px = 0
@@ -1328,14 +1400,14 @@ def run_studio_tests(link):
                 gp_multi_colors += 1; gp_multi_px += n
     dgpm = diff_pixels(gpi, gpm) if (gpi is not None and gpm is not None) else 0
     gp_multi_ink = ink_pixels(gpm)
-    link.send_key("f5"); time.sleep(0.7)
+    link.send_key("quit"); time.sleep(0.8)
     gpmh, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_multi_home.png"))
     gp_multi_home = bool(gpmh is not None and near_color(gpmh.getpixel((160, 80)), (37, 99, 235)))
-    record("Studio", "Graphest 多关系分色与轴刻度",
-           gp_multi_colors >= 3 and gp_multi_px > 1500 and dgpm > 500
-           and gp_multi_ink > 200 and gp_multi_home,
-           "非背景颜色数=%d 彩色px=%d diff=%d 墨迹=%d 返回选中Graphest=%s" %
-           (gp_multi_colors, gp_multi_px, dgpm, gp_multi_ink, gp_multi_home))
+    record("Studio", "Graphest 示例在F1内/多关系分色/退出",
+           diff_pixels(gpi, gpexm) > 1000 and dgp_exload > 200 and gp_multi_colors >= 3
+           and gp_multi_px > 1200 and dgpm > 500 and gp_multi_ink > 200 and gp_multi_home,
+           "示例菜单diff=%d 载入编辑框diff=%d 非背景颜色数=%d 彩色px=%d 多关系diff=%d 墨迹=%d 返回选中Graphest=%s" %
+           (diff_pixels(gpi, gpexm), dgp_exload, gp_multi_colors, gp_multi_px, dgpm, gp_multi_ink, gp_multi_home))
 
     # ---- 7c. p48：Data is first-row right card; interactive table + CSV save/clear/reload ----
     link.send_key("right"); time.sleep(0.5)

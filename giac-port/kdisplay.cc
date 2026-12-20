@@ -4287,7 +4287,56 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     return d;
   }
 
-  Graph2d::Graph2d(const giac::gen & g_):window_xmin(gnuplot_xmin),window_xmax(gnuplot_xmax),window_ymin(gnuplot_ymin),window_ymax(gnuplot_ymax),g(g_),display_mode(0x45),show_axes(1),show_names(1),labelsize(8) {
+  // p50: an explicit function plot carries its original expression in each curve
+  // marker.  Keep that full plot as the source for interactive zoom/pan instead
+  // of merely scaling the old pre-sampled points.
+  static void graph_resample_items(const gen & item,double xmin,double xmax,double ymin,double ymax,const context * ctx,vecteur & out){
+    if (item.type==_VECT){
+      const vecteur &v=*item._VECTptr;
+      for (size_t i=0;i<v.size();++i) graph_resample_items(v[i],xmin,xmax,ymin,ymax,ctx,out);
+      return;
+    }
+    if (item.is_symb_of_sommet(at_pnt)){
+      const gen &f=item._SYMBptr->feuille;
+      if (f.type==_VECT && f._VECTptr->size()>=2){
+        const gen &inner=(*f._VECTptr)[0];
+        if (inner.is_symb_of_sommet(at_curve)){
+          const gen &cf=inner._SYMBptr->feuille;
+          if (cf.type==_VECT && cf._VECTptr->size()>=2){
+            const gen &src=(*cf._VECTptr)[0];
+            if (src.type==_VECT && src._VECTptr->size()==5 && (*src._VECTptr)[0].type==_CPLX && (*src._VECTptr)[1].type==_IDNT){
+              const gen &fx=(*src._VECTptr)[0];
+              if (fx._CPLXptr && (fx._CPLXptr+1)->type==_DOUBLE_){
+                gen fexpr=*(fx._CPLXptr+1), var=(*src._VECTptr)[1];
+                bool showeq=!is_zero((*src._VECTptr)[4]);
+                vecteur attrs(1,(*f._VECTptr)[1]);
+                gen replot=plotfunc(fexpr,var,attrs,false,xmin,xmax,ymin,ymax,gnuplot_zmin,gnuplot_zmax,gnuplot_pixels_per_eval,0,showeq,ctx);
+                if (!is_undef(replot) && replot.type!=_STRNG){
+                  if (replot.type==_VECT){ const vecteur &rv=*replot._VECTptr; for (size_t i=0;i<rv.size();++i) out.push_back(rv[i]); }
+                  else out.push_back(replot);
+                  return;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    out.push_back(item);
+  }
+  void Graph2d::resample(){
+    if (window_xmin==sampled_xmin && window_xmax==sampled_xmax && window_ymin==sampled_ymin && window_ymax==sampled_ymax) return;
+    vecteur rebuilt;
+    graph_resample_items(g_full,window_xmin,window_xmax,window_ymin,window_ymax,contextptr,rebuilt);
+    if (!rebuilt.empty()){
+      g=gen(rebuilt);
+      plot_instructions.clear();
+      // Old trace cache indices no longer refer to the same sampling.
+      tracemode=0; tracemode_n=0; tracemode_i=0; tracemode_add.clear();
+    }
+    sampled_xmin=window_xmin; sampled_xmax=window_xmax; sampled_ymin=window_ymin; sampled_ymax=window_ymax;
+  }
+  Graph2d::Graph2d(const giac::gen & g_):window_xmin(gnuplot_xmin),window_xmax(gnuplot_xmax),window_ymin(gnuplot_ymin),window_ymax(gnuplot_ymax),g(g_),g_full(g_),sampled_xmin(-1e300),sampled_xmax(-1e300),sampled_ymin(-1e300),sampled_ymax(-1e300),display_mode(0x45),show_axes(1),show_names(1),labelsize(8) {
     tracemode=0; tracemode_n=0; tracemode_i=0;
     update();
     autoscale();
@@ -4334,7 +4383,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
     // Find the largest and lowest x/y/z in objects (except lines/plans)
     vector<double> vx,vy,vz;
     int s;
-    bool ortho=autoscaleg(g,vx,vy,vz,contextptr);
+    bool ortho=autoscaleg(g_full,vx,vy,vz,contextptr);
     autoscaleminmax(vx,window_xmin,window_xmax,fullview);
     zoomx(1.0);
     autoscaleminmax(vy,window_ymin,window_ymax,fullview);
@@ -4387,6 +4436,7 @@ void displaygraph(const giac::gen & ge,char ** thumb){
   void Graph2d::update(){
     x_scale=LCD_WIDTH_PX/(window_xmax-window_xmin);    
     y_scale=KHICAS_PLOT_HEIGHT/(window_ymax-window_ymin);    
+    resample();
   }
 
   // Cached ticks are already numeric; converting them must not poll Clear.
@@ -5672,21 +5722,25 @@ void displaygraph(const giac::gen & ge,char ** thumb){
   void Graph2d::left(double d){ 
     window_xmin -= d;
     window_xmax -= d;
+    update();
   }
 
   void Graph2d::right(double d){ 
     window_xmin += d;
     window_xmax += d;
+    update();
   }
 
   void Graph2d::up(double d){ 
     window_ymin += d;
     window_ymax += d;
+    update();
   }
 
   void Graph2d::down(double d){ 
     window_ymin -= d;
     window_ymax -= d;
+    update();
   }
 
   namespace {

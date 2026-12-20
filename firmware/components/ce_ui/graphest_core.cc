@@ -303,7 +303,8 @@ static int eval_bool(int idx,const IV &xv,const IV &yv,int outward){
     IV a; if (!eval_num(idx,xv,yv,outward,a)) return 2; IV z=exact(0.0); return cmp_truth(N_NE,iv_sub(a,z));
 }
 
-static int g_w,g_h,g_root; static double g_xmin,g_xmax,g_ymin,g_ymax; static unsigned char *g_out; static long g_evals; static const long BUDGET=1600000;
+static int g_w,g_h,g_root; static double g_xmin,g_xmax,g_ymin,g_ymax; static unsigned char *g_out; static long g_evals; static int g_min=1; /* minimum classified pixel region (px) */
+static const long BUDGET=1600000;
 static void fill_rect(int ix0,int ix1,int iy0,int iy1,unsigned char val){ for(int iy=iy0;iy<iy1;iy++) for(int ix=ix0;ix<ix1;ix++) g_out[iy*g_w+ix]=val; }
 static void subdivide(int ix0,int ix1,int iy0,int iy1){
     if (ix0>=ix1||iy0>=iy1) return;
@@ -313,10 +314,12 @@ static void subdivide(int ix0,int ix1,int iy0,int iy1){
     IV xv={x0,x1}, yv={y0,y1}; g_evals++; int r=eval_bool(g_root,xv,yv,1);
     if (r==0) return;
     if (r==1){ fill_rect(ix0,ix1,iy0,iy1,2); return; }
-    if (ix1-ix0==1 && iy1-iy0==1){
+    if (ix1-ix0<=g_min && iy1-iy0<=g_min){
+        /* Base region: classify at its midpoint.  g_min=1 is per-pixel; larger
+         * settings deliberately coarsen both drawing and classification. */
         IV xp={0.5*(x0+x1),0.5*(x0+x1)}, yp={0.5*(y0+y1),0.5*(y0+y1)}; g_evals++;
         g_outward=0; int pt=eval_bool(g_root,xp,yp,0); g_outward=1;
-        g_out[iy0*g_w+ix0]=(pt==1)?2:1; return;
+        fill_rect(ix0,ix1,iy0,iy1,(pt==1)?2:1); return;
     }
     if (ix1-ix0>=iy1-iy0){ int mid=(ix0+ix1)/2; subdivide(ix0,mid,iy0,iy1); subdivide(mid,ix1,iy0,iy1); }
     else { int mid=(iy0+iy1)/2; subdivide(ix0,ix1,iy0,mid); subdivide(ix0,ix1,mid,iy1); }
@@ -326,13 +329,16 @@ static void subdivide(int ix0,int ix1,int iy0,int iy1){
 extern "C" int graphest_check_parse(const char *expr, char *err, unsigned int errcap){
     const char *s=expr?expr:""; int r=parse_rel(s); if (r<0){ if (err&&errcap){ snprintf(err,errcap,"%s",P.msg[0]?P.msg:"parse error"); } return -1; } if (err&&errcap) err[0]=0; return 0;
 }
-extern "C" int graphest_render(const char *expr,double xmin,double xmax,double ymin,double ymax,int width,int height,unsigned char *out,GraphestResult *stats){
-    if (!out||width<1||height<1||width>512||height>512) return -1;
+extern "C" int graphest_render_ex(const char *expr,double xmin,double xmax,double ymin,double ymax,int width,int height,int min_px,unsigned char *out,GraphestResult *stats){
+    if (!out||width<1||height<1||width>512||height>512||min_px<1||min_px>8) return -1;
     if (!(xmin<xmax)||!(ymin<ymax)||!isfinite(xmin)||!isfinite(xmax)||!isfinite(ymin)||!isfinite(ymax)) return -1;
     int r=parse_rel(expr?expr:""); if (r<0) return -1;
-    g_w=width; g_h=height; g_root=r; g_xmin=xmin; g_xmax=xmax; g_ymin=ymin; g_ymax=ymax; g_out=out; g_evals=0;
+    g_w=width; g_h=height; g_root=r; g_min=min_px; g_xmin=xmin; g_xmax=xmax; g_ymin=ymin; g_ymax=ymax; g_out=out; g_evals=0;
     memset(out,0,(size_t)width*height); subdivide(0,width,0,height);
     int yes=0,maybe=0,none=0; for(int i=0;i<width*height;i++){ if (out[i]==2) yes++; else if (out[i]==1) maybe++; else none++; }
     if (stats){ stats->width=width; stats->height=height; stats->yes=yes; stats->maybe=maybe; stats->none=none; stats->evals=(int)g_evals; }
     return 0;
+}
+extern "C" int graphest_render(const char *expr,double xmin,double xmax,double ymin,double ymax,int width,int height,unsigned char *out,GraphestResult *stats){
+    return graphest_render_ex(expr,xmin,xmax,ymin,ymax,width,height,1,out,stats);
 }

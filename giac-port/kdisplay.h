@@ -63,7 +63,8 @@ namespace xcas {
     int current_i,current_j;
     int tracemode;
     int tracemode_n; double tracemode_i; string tracemode_add; giac::vecteur tracemode_disp; double tracemode_mark;
-    giac::gen g,trace_x0,trace_x1,trace_x2,trace_y0,trace_y1,trace_y2,trace_parameq,trace_z1,trace_z2,trace_t; // trace_* are storing cached derivatives for curve study
+    giac::gen g,g_full,trace_x0,trace_x1,trace_x2,trace_y0,trace_y1,trace_y2,trace_parameq,trace_z1,trace_z2,trace_t; // trace_* are storing cached derivatives for curve study
+    double sampled_xmin,sampled_xmax,sampled_ymin,sampled_ymax; // bounds of the last resampled curve
     giac::vecteur plot_instructions;
     void invert_tracemode();
     void tracemode_set(int operation=0); // operation==1 if user is setting the value of t on a parametric curve, operation==2 for root, operation==3 for extremum, operation==4 mark current position, operation=5 for area
@@ -73,6 +74,7 @@ namespace xcas {
     void table(const giac::gen & t,const giac::gen & x,const giac::gen & y,double tmin,double tstep);
     bool findij(const giac::gen & e0,double x_scale,double y_scale,double & i0,double & j0,const giac::context * ) const;
     void update();
+    void resample();
     void zoomx(double d,bool round=false);
     void zoomy(double d,bool round=false);
     void zoom(double);
