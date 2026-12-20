@@ -1,7 +1,9 @@
 /* ce_graphest.cc - Graphest Studio app: advanced implicit/inequality 2D plotter.
  * Uses the trimmed C++ Graphest core; all rendering is local and offline.
  * p48: up to four semicolon-separated relations with distinct colours, plus
- * labelled x/y axes, outward ticks and numeric tick labels. */
+ * labelled x/y axes, outward ticks and numeric tick labels.
+ * p49: reserve room above the y=214 softbar for tick labels and anchor the
+ * x/y axis names to the actual zero axes instead of the viewport corners. */
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -13,11 +15,11 @@ extern "C" {
 }
 #include "graphest_core.h"
 
-#define GP_W 144
-#define GP_H 84
+#define GP_W 126
+#define GP_H 78
 #define GP_PX 2
-#define GP_LEFT 30
-#define GP_TOP 36
+#define GP_LEFT 34
+#define GP_TOP 34
 #define GP_EXPR_MAX 84
 #define GP_MAXTR 4
 
@@ -39,7 +41,7 @@ static char s_expr[GP_EXPR_MAX+1] = "x^2+y^2=1";
 static char s_edit[GP_EXPR_MAX+1];
 static double s_xmin=-3.0, s_xmax=3.0, s_ymin=-2.0, s_ymax=2.0;
 /* Per-trace truth maps: 0 none, 1 maybe, 2 yes. */
-/* p48 keeps four truth maps (48 KB).  They live in PSRAM, not .bss: the
+/* p49 keeps four truth maps (39,312 bytes).  They live in PSRAM, not .bss: the
  * internal-SRAM budget must stay free for the KhiCAS 32 KB task stack. */
 static unsigned char (*s_cells)[GP_W*GP_H];
 static GraphestResult s_stats[GP_MAXTR];
@@ -119,14 +121,19 @@ static void draw_plot(void){
             }
         }
     }
-    /* Zero axes are subdued guides. */
+    /* Plot rect is x=34..285, y=34..189.  Its bottom tick labels occupy
+     * y=192..204, leaving y=205..213 clear above the Studio softbar (y=214). */
+    const int plot_right=GP_LEFT+pw-1, plot_bottom=GP_TOP+ph-1;
+    int ax=-1, ay=-1; /* actual zero-axis positions when visible */
     if (s_ymin<0.0 && s_ymax>0.0){
-        int ay=(int)((s_ymax/(s_ymax-s_ymin))*ph)+GP_TOP;
-        if (ay>=GP_TOP && ay<GP_TOP+ph) ui_line(GP_LEFT,ay,GP_LEFT+pw-1,ay,C_MUTED);
+        ay=GP_TOP+(int)lround((s_ymax/(s_ymax-s_ymin))*ph);
+        if (ay>=GP_TOP && ay<=plot_bottom) ui_line(GP_LEFT,ay,plot_right,ay,C_MUTED);
+        else ay=-1;
     }
     if (s_xmin<0.0 && s_xmax>0.0){
-        int ax=(int)((-s_xmin/(s_xmax-s_xmin))*pw);
-        if (ax>=0 && ax<pw) ui_line(GP_LEFT+ax,GP_TOP,GP_LEFT+ax,GP_TOP+ph-1,C_MUTED);
+        ax=GP_LEFT+(int)lround((-s_xmin/(s_xmax-s_xmin))*pw);
+        if (ax>=GP_LEFT && ax<=plot_right) ui_line(ax,GP_TOP,ax,plot_bottom,C_MUTED);
+        else ax=-1;
     }
     /* Frame, outward tick marks and readable numeric labels. */
     ui_line(GP_LEFT-1,GP_TOP,GP_LEFT+pw,GP_TOP,C_BORDER);
@@ -150,11 +157,27 @@ static void draw_plot(void){
         int py=(int)lround((s_ymax-v)/dy*ph); if(py<0||py>ph) continue;
         ui_line(GP_LEFT-3,GP_TOP+py,GP_LEFT,GP_TOP+py,C_FG);
         gp_fmt(lb,sizeof(lb),v); int tw=ui_text_width(lb,1); int tx=GP_LEFT-5-tw; if(tx<1)tx=1;
-        int ty=GP_TOP+py-6; if(ty<21)ty=21; if(ty+12>GP_TOP+ph)ty=GP_TOP+ph-12;
+        int ty=GP_TOP+py-6;
+        if(ty<GP_TOP+1)ty=GP_TOP+1; /* keep the top tick clear of the header */
+        if(ty+13>GP_TOP+ph)ty=GP_TOP+ph-13;
         ui_text(tx,ty,1,C_MUTED,C_BG,lb);
     }
-    ui_text(GP_LEFT+pw-11,GP_TOP+2,1,C_MUTED,C_SURFACE,"x");
-    ui_text(GP_LEFT+2,GP_TOP+2,1,C_MUTED,C_SURFACE,"y");
+    /* Axis names follow the real axes: x sits near the right end of the
+     * horizontal y=0 axis (above it, or below it if it is near the top);
+     * y sits beside the top of the vertical x=0 axis.  Do not use the
+     * viewport corners: the old top-right x was far from the x axis. */
+    int xlx=plot_right-10, xly=plot_bottom-16;
+    if (ay>=0){
+        if (ay-15>=GP_TOP+1) xly=ay-15;
+        else if (ay+3+13<=plot_bottom) xly=ay+3;
+    }
+    ui_text(xlx,xly,1,C_MUTED,C_SURFACE,"x");
+    int ylx=GP_LEFT+4, yly=GP_TOP+2;
+    if (ax>=0){
+        if (ax+4+7<=plot_right-1) ylx=ax+4;
+        else if (ax-4-7>=GP_LEFT+1) ylx=ax-4-7;
+    }
+    ui_text(ylx,yly,1,C_MUTED,C_SURFACE,"y");
     draw_softbar("Edit","Zoom +","Zoom -","Preset","Exit");
     ce_screen_unlock();
     ce_screen_flush();

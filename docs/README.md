@@ -6,10 +6,10 @@ Eigenmath 方案已归档到 `archive/eigenmath/`（其文档与源码一并保�
 | 文档 | 内容 |
 |---|---|
 | [`../教程.md`](../教程.md) | 用户教程：硬件接线、构建烧写、界面/按键、串口协议、逐函数语法与实测示例、验证与基准、FAQ |
-| [`research/giac-port-audit.md`](research/giac-port-audit.md) | giac/KhiCAS 移植可行性评估（§1–§8，历史）与上板排错实录（§9；§9.12 为 2026-12-17 放宽 XLIGHT/完整词法表，§9.21 为 _p47 高级绘图/Graphest/数值扩展，§9.22 为 _p48 单页启动器/2D 多曲线与轴刻度/采样表/热图/3D 标签修复） |
-| [`research/netlib-cas-roadmap.md`](research/netlib-cas-roadmap.md) | Netlib 与高级 CAS 功能调研（2026-12-19）：Cephes lmdif/lsq、复数 polylog、kolmogorov 等候选优先级，giac 现有/缺失命令核对，移植路线与来源；_p45 随机/复数高精度/3D 进展见审计 §9.19，_p46–_p48 进展见 §9.20–§9.22 |
-| [`research/cas-comparison-2026-12-20.md`](research/cas-comparison-2026-12-20.md) | **2026-12-20 _p48 更新**：KhiCAS@ESP32-S3 与 TI-Nspire CX II CAS / Casio ClassPad II / HP Prime / HP 50g 的能力矩阵，2D 多曲线/轴刻度/游标、表图/热图/3D/Graphest/Data 与数值现状，以及仍未完成的高级功能路线图 |
-| [`research/graphest-port.md`](research/graphest-port.md) | **2026-12-20 _p48**：Graphest Rust 参考算法的 C++17 裁剪移植、区间算术/三值细分、Studio 控件、最多 4 条关系分色/轴刻度/预设、支持语法与限制（未编译 Rust） |
+| [`research/giac-port-audit.md`](research/giac-port-audit.md) | giac/KhiCAS 移植可行性评估（§1–§8，历史）与上板排错实录（§9；§9.12 为 2026-12-17 放宽 XLIGHT/完整词法表，§9.21 为 _p47 高级绘图/Graphest/数值扩展，§9.22 为 _p48 单页启动器/2D 多曲线与轴刻度/采样表/热图/3D 标签修复，§9.23 为 _p49 Graphest 底栏遮挡/轴标签快速修复） |
+| [`research/netlib-cas-roadmap.md`](research/netlib-cas-roadmap.md) | Netlib 与高级 CAS 功能调研（2026-12-19）：Cephes lmdif/lsq、复数 polylog、kolmogorov 等候选优先级，giac 现有/缺失命令核对，移植路线与来源；_p45 随机/复数高精度/3D 进展见审计 §9.19，_p46–_p49 进展见 §9.20–§9.23 |
+| [`research/cas-comparison-2026-12-20.md`](research/cas-comparison-2026-12-20.md) | **2026-12-20 _p48 更新（_p49 仅 Graphest 布局修复）**：KhiCAS@ESP32-S3 与 TI-Nspire CX II CAS / Casio ClassPad II / HP Prime / HP 50g 的能力矩阵，2D 多曲线/轴刻度/游标、表图/热图/3D/Graphest/Data 与数值现状，以及仍未完成的高级功能路线图 |
+| [`research/graphest-port.md`](research/graphest-port.md) | **2026-12-20 _p48/_p49**：Graphest Rust 参考算法的 C++17 裁剪移植、区间算术/三值细分、Studio 控件、最多 4 条关系分色/轴刻度/预设、_p49 底栏避让与轴名位置修复、支持语法与限制（未编译 Rust） |
 | [`research/esp32-speed-optimization.md`](research/esp32-speed-optimization.md) | ESP32-S3 硬件盘点、加速方案与实施结果（§0） |
 | [`../archive/wifi-web/README.md`](../archive/wifi-web/README.md) | v0.2 归档：SoftAP/STA、网页计算器、WebSocket 屏幕协议、文件上传与 OTA、分区布局、恢复步骤（WiFi 背光闪烁问题） |
 

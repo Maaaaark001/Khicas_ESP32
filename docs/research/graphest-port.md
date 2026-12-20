@@ -1,4 +1,4 @@
-# Graphest 裁剪移植与原生高级绘图（_p47，_p48 更新）
+# Graphest 裁剪移植与原生高级绘图（_p47，_p48/_p49 更新）
 
 > 状态：2026-12-20。Graphest（Rust/GrafEQ 风格关系绘图器）在本项目中**仅作为算法参考与测试表达式来源**；没有编译、链接或运行任何 Rust crate，也没有引入 rug/gmp-mpfr、Arb、FLINT 或 FFTW。ESP32 固件内是一份独立的 C++17 子集 `firmware/components/ce_ui/graphest_core.cc`，使用 IEEE-754 double 区间算术。
 
@@ -8,8 +8,9 @@
 - `F1 Edit`：表达式编辑页（字符逐键输入；`Enter` 绘图、`DEL` 退格、`AC` 清空、`Esc` 取消）；解析失败时保留编辑页并显示错误。
 - 绘图页：`F2` 放大、`F3` 缩小、`F4` 切换 10 个内置关系示例（_p48 新增 2 个多关系预设）、方向键平移、`STO>` 导出 `/storage/graphest.png`（320×240 8-bit 调色板 PNG）、`F5` 退出回启动器。
 - _p48 起编辑框支持最多 **4 条用分号分隔的关系**（如 `y=sin(x); y=cos(x); y=x/3`），每条关系独立用不同颜色绘制，并增加轴名 x/y、外向刻度线与 x/y 数值刻度；空关系/多余分号忽略，超过 4 条截断。
+- _p49：底部刻度/轴名布局修复。渲染逻辑网格改为 126×78（仍 2×2 px 输出，252×156），图框 x=34..285、y=34..189；刻度线 y=190..193，x 刻度数字 y=192..204，y=205..213 留空，Studio 底栏 y=214 起不再遮挡。x 轴名跟随真实 y=0 横轴右端上方（近顶时放下方），y 轴名跟随真实 x=0 竖轴顶部右侧；旧顶角位置不再放轴名。
 - 默认表达式 `x^2+y^2=1`，窗口 `[-3,3]×[-2,2]`；内置示例包括 `sin(x)=cos(y)`、`x^2+y^2<=1`、`abs(x)+abs(y)<2`、`y=sin(x) and y>x/2`、`y>=floor(x)`、`x*y<1`、`0<x<1 and abs(y)<0.5`。
-- 渲染分辨率 160×90 逻辑单元，每单元 2×2 像素填充到 y=34..213；主题底栏沿用 Studio 的 20 px 主题化软键栏。_p48 的最多 4 张 truth map（每张 144×84 字节，合计约 48 KB）用 `heap_caps_calloc(..., MALLOC_CAP_SPIRAM)` 分配在 PSRAM，退出时 `heap_caps_free`；不能改成 `.bss`/内部 SRAM 静态数组，否则把 KhiCAS 内部空闲压到约 62 KB，32 KB 任务栈创建失败。
+- 裁剪后的区间渲染核心可接受任意逻辑宽高（上限 512×512），Graphest Studio 实际使用 126×78 逻辑单元、每单元 2×2 像素填充到 x=34..285、y=34..189；下方刻度标签到 y=204，Studio 主题底栏自 y=214 起。_p48 的四张 truth map 最初为 144×84 字节/张（约 48 KB）；_p49 改为 126×78 字节/张，合计 39,312 B，仍用 `heap_caps_calloc(..., MALLOC_CAP_SPIRAM)` 分配在 PSRAM，退出时 `heap_caps_free`；不能改成 `.bss`/内部 SRAM 静态数组，否则把 KhiCAS 内部空闲压到约 62 KB，32 KB 任务栈创建失败。
 
 ## 2. 核心算法（Tupper SIGGRAPH 2001 思路的精简实现）
 
@@ -29,7 +30,7 @@
 
 - `firmware/components/ce_ui/graphest_core.h`：C 接口 `graphest_check_parse`、`graphest_render`、`GraphestResult`。
 - `firmware/components/ce_ui/graphest_core.cc`：解析器 + 区间算术 + 自适应细分（约 21 KB）。
-- `firmware/components/ce_ui/ce_graphest.cc`：Studio 应用（编辑页、最多 4 关系分色、轴名/刻度、10 个预设、缩放平移、PNG 导出，PSRAM truth maps）。
+- `firmware/components/ce_ui/ce_graphest.cc`：Studio 应用（编辑页、最多 4 关系分色、轴名/刻度、10 个预设、缩放平移、PNG 导出，PSRAM truth maps；_p49 紧凑布局/底栏避让/轴名贴真实零轴）。
 - `firmware/components/ce_ui/ce_table.cc`：Data 表格应用（5×4 数值表、统计、CSV `/storage/table.csv` 保存/载入）。
 - `tools/verify_khicas.py` 的 S 组覆盖 Graphest 渲染/编辑/不等式/预设/缩放/平移/导出/退出与 Data 表格/CSV；B 组覆盖 KhiCAS 2D 参数/极坐标/ODE/PNG 导出与 3D 填色等高线/色标/刻度。主机 `tools/test_giac_host.py` 不含 GUI 像素测试。
 

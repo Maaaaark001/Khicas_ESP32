@@ -148,6 +148,45 @@ def ink_pixels(im, box=(2, 24, 318, 218), threshold=100):
     return sum(h[:threshold])
 
 
+def graphest_layout_metrics(im):
+    """p49 Graphest layout: default view x/y in [-3,3]x[-2,2].
+
+    Expected plot rect x=34..285, y=34..189, bottom tick-label band
+    y=192..204, and the Studio softbar starting at y=214.  Check that the gap
+    above the bar is untouched (old tick labels leaked into it), the labels
+    are present, and the axis names sit beside the real zero axes rather than
+    in the old top corners.
+    """
+    if im is None or im.size != (320, 240):
+        return {"ok": False}
+    rgb = im.convert("RGB")
+    bg = rgb.getpixel((4, 210))
+    gap_bad = sum(1 for y in range(205, 214) for x in range(320)
+                  if rgb.getpixel((x, y)) != bg)
+    tick_ink = sum(1 for y in range(192, 205) for x in range(320)
+                   if rgb.getpixel((x, y)) != bg and sum(rgb.getpixel((x, y))) < 540)
+
+    def muted_count(box):
+        n = 0
+        for y in range(box[1], box[3]):
+            for x in range(box[0], box[2]):
+                r, g, b = rgb.getpixel((x, y))
+                if abs(r - 115) <= 15 and abs(g - 125) <= 15 and abs(b - 139) <= 15:
+                    n += 1
+        return n
+
+    x_near = muted_count((270, 95, 285, 112))  # above y=0 near its right end
+    x_old = muted_count((300, 34, 320, 55))    # former top-right placement
+    y_near = muted_count((162, 34, 174, 50))   # right of x=0 at plot top
+    y_old = muted_count((34, 34, 50, 52))      # former top-left placement
+    return {
+        "ok": (gap_bad == 0 and tick_ink > 20 and x_near > 0 and x_old == 0
+               and y_near > 0 and y_old == 0),
+        "gap_bad": gap_bad, "tick_ink": tick_ink, "x_near": x_near, "x_old": x_old,
+        "y_near": y_near, "y_old": y_old,
+    }
+
+
 def eval_parts(link, parts, timeout=15):
     """Type a mix of text and @key tokens, then evaluate (2D-aware)."""
     link.drain(0.08)
@@ -1224,6 +1263,7 @@ def run_studio_tests(link):
         white = sum(n for n, c in cs if min(c) > 245)
         return green, orange, white
     gp_green0, gp_orange0, gp_white0 = _gp_colors(gp0)
+    gpl = graphest_layout_metrics(gp0)
     dgp_home = diff_pixels(launcher, gp0) if (launcher is not None and gp0 is not None) else 0
     link.send_key("f1"); time.sleep(0.55)
     gpe, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_editor.png"))
@@ -1236,14 +1276,16 @@ def run_studio_tests(link):
     gp_green, gp_orange, gp_white = _gp_colors(gpi)
     dgp_ineq = diff_pixels(gp0, gpi) if (gp0 is not None and gpi is not None) else 0
     gp_bar_same = bool(gp0 is not None and gpi is not None
-                       and diff_pixels(gp0, gpi, box=(0, 220, 320, 240)) == 0)
+                       and diff_pixels(gp0, gpi, box=(0, 214, 320, 240)) == 0)
     record("Studio", "Graphest 隐式/不等式绘图与编辑",
            gp0 is not None and gp_orange0 > 250 and gp_white0 > 30000 and dgp_home > 1500
            and gpe is not None and dgp_edit > 1500 and gp_white_e < 35000
            and gpi is not None and dgp_ineq > 2500 and gp_green > 3000 and gp_orange > 80
-           and gp_bar_same,
-           "初始白/橙=%d/%d diff_home=%d 编辑diff=%d 编辑白=%d 不等式绿/橙=%d/%d 不等式diff=%d 底栏保持=%s" %
-           (gp_white0, gp_orange0, dgp_home, dgp_edit, gp_white_e, gp_green, gp_orange, dgp_ineq, gp_bar_same))
+           and gp_bar_same and gpl["ok"],
+           "初始白/橙=%d/%d diff_home=%d 编辑diff=%d 编辑白=%d 不等式绿/橙=%d/%d 不等式diff=%d 底栏保持=%s 轴旁x/y=%s 旧角x/y=%s 刻度墨迹=%s 底栏间隙污染=%s" %
+           (gp_white0, gp_orange0, dgp_home, dgp_edit, gp_white_e, gp_green, gp_orange, dgp_ineq, gp_bar_same,
+            "%s/%s" % (gpl.get("x_near"), gpl.get("y_near")), "%s/%s" % (gpl.get("x_old"), gpl.get("y_old")),
+            gpl.get("tick_ink"), gpl.get("gap_bad")))
 
     link.send_key("f4"); time.sleep(1.1)
     gpp, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_preset.png"))
@@ -1281,7 +1323,7 @@ def run_studio_tests(link):
     gpm, _ = link.save_screenshot(os.path.join(OUTDIR, "ui_graphest_multi.png"))
     gp_multi_colors = gp_multi_px = 0
     if gpm is not None:
-        for n, c in (gpm.convert("RGB").crop((30, 36, 318, 204)).getcolors(1000000) or []):
+        for n, c in (gpm.convert("RGB").crop((34, 34, 286, 190)).getcolors(1000000) or []):
             if max(c) - min(c) > 40 and n > 100:
                 gp_multi_colors += 1; gp_multi_px += n
     dgpm = diff_pixels(gpi, gpm) if (gpi is not None and gpm is not None) else 0
